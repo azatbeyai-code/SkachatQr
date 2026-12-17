@@ -408,19 +408,45 @@ async def handle_platform_link(message: Message, url: str):
                 if cookies_part_1 and cookies_part_2
                 else legacy_cookies_b64
             )
+            is_youtube_url = bool(re.search(r"(?:youtube\\.com|youtu\\.be)", url, re.IGNORECASE))
+            logger.info(
+                "YouTube cookie env lengths: part1=%d, part2=%d, legacy=%d",
+                len(cookies_part_1), len(cookies_part_2), len(legacy_cookies_b64)
+            )
+            if bool(cookies_part_1) != bool(cookies_part_2):
+                raise RuntimeError("YouTube cookies: FadeHost'ta BASE64_1 hám BASE64_2 ekewi de bolıwı kerek.")
             if cookies_b64:
-                try:
-                    cookie_bytes = base64.b64decode(cookies_b64, validate=True)
-                    if not cookie_bytes.startswith(b"# Netscape HTTP Cookie File"):
-                        raise ValueError("Not a Netscape-format cookies.txt file")
-                    cookies_path = Path(temp_dir) / "youtube_cookies.txt"
-                    cookies_path.write_bytes(cookie_bytes)
-                    options["cookiefile"] = str(cookies_path)
-                    logger.info("YouTube cookies are configured for yt-dlp.")
-                except Exception:
-                    logger.exception("Split YouTube cookies are invalid; continuing without cookies.")
+                cookie_bytes = base64.b64decode(cookies_b64, validate=True)
+                if cookie_bytes.startswith(b"\\xef\\xbb\\xbf"):
+                    cookie_bytes = cookie_bytes[3:]
+                if not cookie_bytes.startswith(b"# Netscape HTTP Cookie File"):
+                    raise RuntimeError("YouTube cookies.txt Netscape formatında emes.")
+                cookie_lines = cookie_bytes.decode("utf-8", errors="replace").splitlines()
+                youtube_cookie_lines = [
+                    line for line in cookie_lines
+                    if line and not line.startswith("#")
+                    and ("youtube.com" in line.lower() or "youtu.be" in line.lower())
+                ]
+                auth_cookie_names = {"SAPISID", "__Secure-1PSID", "__Secure-3PSID"}
+                found_auth_cookies = {
+                    line.split("\\t")[5]
+                    for line in youtube_cookie_lines
+                    if len(line.split("\\t")) >= 7
+                } & auth_cookie_names
+                logger.info(
+                    "YouTube cookie file decoded: %d bytes, %d YouTube entries, auth-cookie flags: %s",
+                    len(cookie_bytes), len(youtube_cookie_lines),
+                    {name: name in found_auth_cookies for name in sorted(auth_cookie_names)}
+                )
+                if not youtube_cookie_lines:
+                    raise RuntimeError("Cookies faylında youtube.com cookies joq. Cookie-Editor'den youtube.com cookies eksport etiń.")
+                cookies_path = Path(temp_dir) / "youtube_cookies.txt"
+                cookies_path.write_bytes(cookie_bytes)
+                options["cookiefile"] = str(cookies_path)
+            elif is_youtube_url:
+                raise RuntimeError("YouTube cookies FadeHost'ta tabılmadı. YOUTUBE_COOKIES_BASE64_1 hám _2 env variables tekseriń.")
             else:
-                logger.info("YouTube cookies are not configured; YouTube may reject automated requests.")
+                logger.info("No YouTube cookies configured; proceeding for non-YouTube platform.")
             def download():
                 with yt_dlp.YoutubeDL(options) as ydl:
                     return ydl.extract_info(url, download=True)
