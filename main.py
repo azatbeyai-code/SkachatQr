@@ -229,7 +229,7 @@ async def add_video_watermark(source: Path, output: Path, status: Message, durat
                     percent = min(84, 45 + int(elapsed * 40 / duration))
                     if percent >= last_watermark_percent + 2:
                         last_watermark_percent = percent
-                        await update_progress(status, "📥 Video júklenip atır", percent, 100)
+                        await update_progress(status, "video", percent, 100)
                 except ValueError:
                     pass
             elif line and not line.startswith(("frame=", "fps=", "bitrate=", "total_size=", "out_time=", "dup_frames=", "drop_frames=", "speed=", "progress=")):
@@ -321,7 +321,7 @@ def admin_keyboard(user_id: int | None = None) -> InlineKeyboardMarkup:
 def admin_status_text(user_id: int | None = None) -> str:
     state = tr(user_id, "on") if watermark_enabled else tr(user_id, "off")
     action = tr(user_id, "on_action") if watermark_enabled else tr(user_id, "off_action")
-    return f"{tr(user_id, 'admin_title')}\\n\\n{state}\\n{action}\\n\\n{tr(user_id, 'admin_explain')}"
+    return f"{tr(user_id, 'admin_title')}\n\n{state}\n{action}\n\n{tr(user_id, 'admin_explain')}"
 
 
 async def set_watermark_setting(enabled: bool, callback: CallbackQuery) -> None:
