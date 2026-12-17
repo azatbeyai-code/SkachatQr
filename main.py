@@ -367,6 +367,21 @@ async def handle_platform_link(message: Message, url: str):
                 "fragment_retries": 2,
                 "socket_timeout": 25,
             }
+            # Optional YouTube browser cookies, supplied as base64 in FadeHost secrets.
+            cookies_b64 = os.getenv("YOUTUBE_COOKIES_BASE64", "").strip()
+            if cookies_b64:
+                try:
+                    cookie_bytes = base64.b64decode(cookies_b64, validate=True)
+                    if not cookie_bytes.startswith(b"# Netscape HTTP Cookie File") and b"\\t" not in cookie_bytes:
+                        raise ValueError("Not a Netscape-format cookies.txt file")
+                    cookies_path = Path(temp_dir) / "youtube_cookies.txt"
+                    cookies_path.write_bytes(cookie_bytes)
+                    options["cookiefile"] = str(cookies_path)
+                    logger.info("YouTube cookies are configured for yt-dlp.")
+                except Exception:
+                    logger.exception("YOUTUBE_COOKIES_BASE64 is invalid; continuing without cookies.")
+            else:
+                logger.info("YouTube cookies are not configured; YouTube may reject automated requests.")
             def download():
                 with yt_dlp.YoutubeDL(options) as ydl:
                     return ydl.extract_info(url, download=True)
