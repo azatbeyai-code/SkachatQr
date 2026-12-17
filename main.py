@@ -297,7 +297,7 @@ async def language_callback_handler(callback: CallbackQuery):
         await save_user_language(callback.from_user.id, language)
     except OSError:
         logger.exception("Could not save language preference.")
-        await callback.answer("Could not save language.", show_alert=True)
+        await callback.answer(tr(callback.from_user.id, "save_error"), show_alert=True)
         return
     if callback.message:
         await callback.message.edit_text(tr(callback.from_user.id, "language_saved"))
@@ -404,7 +404,7 @@ async def audio_no_handler(callback: CallbackQuery):
         await callback.answer()
         return
     if pending_audio_requests.get(audio_message_id) != callback.from_user.id:
-        await callback.answer("Bul soraw sizge tiyisli emes yamasa waqıtı ótken.", show_alert=True)
+        await callback.answer(tr(callback.from_user.id, "not_yours"), show_alert=True)
         return
     pending_audio_requests.pop(audio_message_id, None)
     await callback.message.delete()
@@ -689,7 +689,7 @@ async def link_handler(message: Message):
 
     except asyncio.CancelledError:
         try:
-            await status.edit_text("❌ Júklew biykar etildi.", reply_markup=None)
+            await status.edit_text(tr(user_id, "cancelled"), reply_markup=None)
         except Exception:
             logger.debug("Could not update cancelled download status.", exc_info=True)
     except Exception:
