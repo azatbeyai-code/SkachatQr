@@ -213,18 +213,14 @@ async def start_handler(message: Message):
 
 def admin_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [
-            InlineKeyboardButton(
-                text=("✅ Logo basıw ASHIQ" if watermark_enabled else "Logo basıw: ASHIQ"),
-                callback_data="admin_watermark_on",
-            ),
-        ],
-        [
-            InlineKeyboardButton(
-                text=("⛔ Logo basıw JAWIQ" if not watermark_enabled else "Logo basıw: JAWIQ"),
-                callback_data="admin_watermark_off",
-            ),
-        ],
+        [InlineKeyboardButton(
+            text=("✅ Logo basıw ASHIQ" if watermark_enabled else "Logo basıw: ASHIQ"),
+            callback_data="admin_watermark_on",
+        )],
+        [InlineKeyboardButton(
+            text=("⛔ Logo basıw JAWIQ" if not watermark_enabled else "Logo basıw: JAWIQ"),
+            callback_data="admin_watermark_off",
+        )],
     ])
 
 
@@ -236,9 +232,9 @@ def admin_status_text() -> str:
         else "Endi jiberilgen videolarǵa logotip basılmaydı; original video ózgerissiz jiberiledi."
     )
     return (
-        "⚙️ Admin basqarıw bólimi\\n\\n"
-        f"Videoǵa logo basıw: {state}\\n"
-        f"{action}\\n\\n"
+        "⚙️ Admin basqarıw bólimi\n\n"
+        f"Videoǵa logo basıw: {state}\n"
+        f"{action}\n\n"
         "Tómendegi túymeler arqalı ózińiz tańlań."
     )
 
@@ -248,7 +244,6 @@ async def set_watermark_setting(enabled: bool, callback: CallbackQuery) -> None:
     if not ADMIN_ID or callback.from_user.id != ADMIN_ID:
         await callback.answer("Bul bólim tek admin ushın.", show_alert=True)
         return
-
     try:
         save_watermark_setting(enabled)
     except OSError:
@@ -271,39 +266,17 @@ async def set_watermark_setting(enabled: bool, callback: CallbackQuery) -> None:
 async def admin_handler(message: Message):
     if not message.from_user or message.from_user.id != ADMIN_ID or not ADMIN_ID:
         return
-    state = "ASHIQ ✅" if watermark_enabled else "JAWIQ ⛔"
-    await message.answer(
-        "⚙️ Admin basqarıw bólimi\n\n"
-        f"Videoǵa logo basıw: {state}\n"
-        "JAWIQ bolsa video original sapasında, qayta kodlanbay jiberiledi.\n"
-        "ASHIQ bolsa logotip qoyıladı; qayta kodlaw sapada azǵana ózgeris keltiriwi múmkin.",
-        reply_markup=admin_keyboard(),
-    )
+    await message.answer(admin_status_text(), reply_markup=admin_keyboard())
 
 
-@dp.callback_query(F.data == "admin_toggle_watermark")
-async def admin_toggle_watermark_handler(callback: CallbackQuery):
-    global watermark_enabled
-    if not ADMIN_ID or callback.from_user.id != ADMIN_ID:
-        await callback.answer("Bul bólim tek admin ushın.", show_alert=True)
-        return
-    watermark_enabled = not watermark_enabled
-    try:
-        save_watermark_setting(watermark_enabled)
-    except OSError:
-        watermark_enabled = not watermark_enabled
-        logger.exception("Could not save watermark setting.")
-        await callback.answer("Sazlamanı saqlawda qátelik.", show_alert=True)
-        return
-    state = "ASHIQ ✅" if watermark_enabled else "JAWIQ ⛔"
-    await callback.message.edit_text(
-        "⚙️ Admin basqarıw bólimi\n\n"
-        f"Videoǵa logo basıw: {state}\n"
-        "JAWIQ bolsa video original sapasında, qayta kodlanbay jiberiledi.\n"
-        "ASHIQ bolsa logotip qoyıladı; qayta kodlaw sapada azǵana ózgeris keltiriwi múmkin.",
-        reply_markup=admin_keyboard(),
-    )
-    await callback.answer("Sazlama saqlandı.")
+@dp.callback_query(F.data == "admin_watermark_on")
+async def admin_watermark_on_handler(callback: CallbackQuery):
+    await set_watermark_setting(True, callback)
+
+
+@dp.callback_query(F.data == "admin_watermark_off")
+async def admin_watermark_off_handler(callback: CallbackQuery):
+    await set_watermark_setting(False, callback)
 
 
 @dp.callback_query(F.data == "cancel_download")
