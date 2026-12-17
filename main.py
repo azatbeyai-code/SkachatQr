@@ -381,56 +381,35 @@ async def link_handler(message: Message):
             else:
                 upload_path = media_path
 
-            # Keep the archive uniform: every item is stored as a document/file.
-            archived = await user_client.send_document(
-                archive_chat_id,
-                str(upload_path),
-                caption=archive_caption,
-                progress=archive_progress,
-            )
-
-            # Deliver to the requester in its natural Telegram media type.
-            await update_progress(status, progress_label, 97, 100)
+            # Store videos as videos so the bot can copy them to users server-side.
+            # This avoids re-uploading large files through the Bot API HTTP limit.
             if video_media:
-                await bot.send_video(
-                    chat_id=message.chat.id,
-                    video=FSInputFile(str(upload_path)),
-                    caption=user_caption,
+                archived = await user_client.send_video(
+                    archive_chat_id,
+                    str(upload_path),
+                    caption=archive_caption,
+                    duration=video_duration,
                     width=video_width,
                     height=video_height,
-                    duration=int(video_duration) if video_duration is not None else None,
                     supports_streaming=True,
-                )
-            elif source_message.photo:
-                await bot.send_photo(
-                    chat_id=message.chat.id,
-                    photo=FSInputFile(str(upload_path)),
-                    caption=user_caption,
-                )
-            elif source_message.audio:
-                await bot.send_audio(
-                    chat_id=message.chat.id,
-                    audio=FSInputFile(str(upload_path)),
-                    caption=user_caption,
-                )
-            elif source_message.animation:
-                await bot.send_animation(
-                    chat_id=message.chat.id,
-                    animation=FSInputFile(str(upload_path)),
-                    caption=user_caption,
-                )
-            elif source_message.voice:
-                await bot.send_voice(
-                    chat_id=message.chat.id,
-                    voice=FSInputFile(str(upload_path)),
-                    caption=user_caption,
+                    progress=archive_progress,
                 )
             else:
-                await bot.send_document(
-                    chat_id=message.chat.id,
-                    document=FSInputFile(str(upload_path)),
-                    caption=user_caption,
+                archived = await user_client.send_document(
+                    archive_chat_id,
+                    str(upload_path),
+                    caption=archive_caption,
+                    progress=archive_progress,
                 )
+
+            # Copy from Telegram's archive instead of uploading the local file again.
+            await update_progress(status, progress_label, 97, 100)
+            await bot.copy_message(
+                chat_id=message.chat.id,
+                from_chat_id=archive_chat_id,
+                message_id=archived.id,
+                caption=user_caption,
+            )
 
             await update_progress(status, progress_label, 100, 100)
         await status.delete()
