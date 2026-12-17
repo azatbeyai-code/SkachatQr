@@ -44,10 +44,13 @@ watermark_enabled = load_watermark_setting()
 
 
 def save_watermark_setting(enabled: bool) -> None:
-    SETTINGS_PATH.write_text(
+    # Atomic replace prevents a partially written settings file on restart.
+    temporary_path = SETTINGS_PATH.with_suffix(".json.tmp")
+    temporary_path.write_text(
         json.dumps({"watermark_enabled": enabled}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+    temporary_path.replace(SETTINGS_PATH)
 # A numeric channel ID can override this private invite link in FadeHost.
 ARCHIVE_CHANNEL = os.getenv("ARCHIVE_CHANNEL_ID", "").strip() or "https://t.me/+Sk9qJ5FMT6kwMTNi"
 
@@ -209,10 +212,59 @@ async def start_handler(message: Message):
 
 
 def admin_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(
+                text=("✅ Logo basıw ASHIQ" if watermark_enabled else "Logo basıw: ASHIQ"),
+                callback_data="admin_watermark_on",
+            ),
+        ],
+        [
+            InlineKeyboardButton(
+                text=("⛔ Logo basıw JAWIQ" if not watermark_enabled else "Logo basıw: JAWIQ"),
+                callback_data="admin_watermark_off",
+            ),
+        ],
+    ])
+
+
+def admin_status_text() -> str:
     state = "ASHIQ ✅" if watermark_enabled else "JAWIQ ⛔"
-    return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text=f"Logo basıw: {state}", callback_data="admin_toggle_watermark")
-    ]])
+    action = (
+        "Endi jiberilgen videolarǵa logotip basıladı."
+        if watermark_enabled
+        else "Endi jiberilgen videolarǵa logotip basılmaydı; original video ózgerissiz jiberiledi."
+    )
+    return (
+        "⚙️ Admin basqarıw bólimi\\n\\n"
+        f"Videoǵa logo basıw: {state}\\n"
+        f"{action}\\n\\n"
+        "Tómendegi túymeler arqalı ózińiz tańlań."
+    )
+
+
+async def set_watermark_setting(enabled: bool, callback: CallbackQuery) -> None:
+    global watermark_enabled
+    if not ADMIN_ID or callback.from_user.id != ADMIN_ID:
+        await callback.answer("Bul bólim tek admin ushın.", show_alert=True)
+        return
+
+    try:
+        save_watermark_setting(enabled)
+    except OSError:
+        logger.exception("Could not save watermark setting.")
+        await callback.answer("Sazlamanı saqlawda qátelik.", show_alert=True)
+        return
+
+    watermark_enabled = enabled
+    if callback.message:
+        await callback.message.edit_text(
+            admin_status_text(),
+            reply_markup=admin_keyboard(),
+        )
+    await callback.answer(
+        "Logotip basıw asıldı." if enabled else "Logotip basıw óshirildi."
+    )
 
 
 @dp.message(Command("admin"))
