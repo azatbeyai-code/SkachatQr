@@ -7,6 +7,9 @@ import re
 import subprocess
 import tempfile
 import traceback
+import glob
+
+import yt_dlp
 from pathlib import Path
 
 import imageio_ffmpeg
@@ -69,6 +72,7 @@ user_client = None
 archive_chat_id = None
 active_downloads: dict[int, asyncio.Task] = {}
 pending_audio_requests: dict[int, int] = {}  # archive audio message ID -> requesting user ID
+PLATFORM_URL_RE = re.compile(r"https?://(?:www\.)?(?:youtube\.com|youtu\.be|m\.youtube\.com|instagram\.com|tiktok\.com|vm\.tiktok\.com)/[^\s]+", re.IGNORECASE)
 
 
 def cancel_keyboard() -> InlineKeyboardMarkup:
@@ -207,8 +211,14 @@ async def start_handler(message: Message):
         return
     display_name = message.from_user.full_name if message.from_user else "dos"
     await message.answer(
-        f"Assalawma aleykum, {display_name}! 👋\n"
-        "Telegram jazbasınıń siltemesin jiberiń — media faylın alıp beremen."
+        f"Assalawma aleykum, {display_name}! 👋\n\n"
+        "🤖 Bot xızmetleri:\n"
+        "📥 Instagram — Reels hám ashıq postlar\n"
+        "🎵 TikTok — videolarды júklew\n"
+        "▶️ YouTube — video hám audio júklew\n"
+        "✈️ Telegram — kanal jazbalarınan media alıw\n"
+        "🎧 Videodan MP3 ajıratıp alıw\n\n"
+        "Siltemeni jiberiń — platformanı ózim anıqlayman."
     )
 
 
@@ -297,6 +307,7 @@ async def audio_yes_handler(callback: CallbackQuery):
             chat_id=callback.message.chat.id,
             from_chat_id=archive_chat_id,
             message_id=audio_message_id,
+            caption="@SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else None,
         )
         pending_audio_requests.pop(audio_message_id, None)
         await callback.message.delete()
@@ -332,12 +343,111 @@ async def cancel_download_handler(callback: CallbackQuery):
         await callback.answer("Biykar etiletuǵın júklew joq.")
 
 
+
+async def handle_platform_link(message: Message, url: str):
+    """Download public Instagram/TikTok/YouTube video links."""
+    user_id = message.from_user.id
+    task = asyncio.current_task()
+    active_downloads[user_id] = task
+    status = await message.answer("⏳ Silteme tekserilip, media júklenip atır...", reply_markup=cancel_keyboard())
+    try:
+        if not archive_chat_id:
+            await status.edit_text("⚠️ Arxiv kanal menen baylanıs joq.")
+            return
+        with tempfile.TemporaryDirectory(prefix="skachatqr_platform_") as temp_dir:
+            options = {
+                "outtmpl": os.path.join(temp_dir, "%(id)s.%(ext)s"),
+                "format": "bestvideo*+bestaudio/best",
+                "merge_output_format": "mp4",
+                "noplaylist": True,
+                "quiet": True,
+                "no_warnings": True,
+                "retries": 2,
+                "fragment_retries": 2,
+                "socket_timeout": 25,
+            }
+            def download():
+                with yt_dlp.YoutubeDL(options) as ydl:
+                    return ydl.extract_info(url, download=True)
+            await update_progress(status, "📥 Video júklenip atır", 5, 100)
+            info = await asyncio.to_thread(download)
+            files = [p for p in glob.glob(os.path.join(temp_dir, "*")) if os.path.isfile(p) and not p.endswith((".part", ".ytdl"))]
+            if not files:
+                raise RuntimeError("Platformadan media faylı alınbadı.")
+            media_path = Path(max(files, key=os.path.getsize))
+            if info.get("vcodec") == "none":
+                raise RuntimeError("Bul siltemede video tabılmadı.")
+            duration = int(round(info.get("duration") or 0))
+            width = int(info.get("width") or 0)
+            height = int(info.get("height") or 0)
+            upload_path = media_path
+            promo = "@SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else None
+            if watermark_enabled:
+                upload_path = await add_video_watermark(media_path, Path(temp_dir) / "watermarked_video.mp4", status, duration)
+            await update_progress(status, "📥 Video júklenip atır", 88, 100)
+            archived = await user_client.send_video(
+                archive_chat_id, str(upload_path), caption=None, duration=duration,
+                width=width, height=height, supports_streaming=True,
+            )
+            await update_progress(status, "📥 Video júklenip atır", 97, 100)
+            await bot.copy_message(
+                chat_id=message.chat.id, from_chat_id=archive_chat_id,
+                message_id=archived.id, caption=promo,
+            )
+            await update_progress(status, "📥 Video júklenip atır", 100, 100)
+            audio_path = Path(temp_dir) / "extracted_audio.mp3"
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            proc = await asyncio.create_subprocess_exec(
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(upload_path), "-vn", "-map", "0:a:0",
+                "-codec:a", "libmp3lame", "-q:a", "2", str(audio_path),
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            )
+            _, audio_error = await proc.communicate()
+            if proc.returncode == 0 and audio_path.is_file() and audio_path.stat().st_size:
+                archived_audio = await user_client.send_audio(archive_chat_id, str(audio_path), caption=None)
+                pending_audio_requests[archived_audio.id] = user_id
+                keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+                    InlineKeyboardButton(text="🎵 Awa, kerek", callback_data=f"audio_yes:{archived_audio.id}"),
+                    InlineKeyboardButton(text="❌ Kerek emes", callback_data=f"audio_no:{archived_audio.id}"),
+                ]])
+                await message.answer("🎵 Videodan audio kerekpe?", reply_markup=keyboard)
+            else:
+                logger.info("Platform audio extraction unavailable: %s", audio_error.decode("utf-8", errors="replace")[-1000:])
+        await status.delete()
+    except asyncio.CancelledError:
+        try:
+            await status.edit_text("❌ Júklew biykar etildi.", reply_markup=None)
+        except Exception:
+            pass
+    except Exception:
+        error = traceback.format_exc()
+        logger.error("Platformadan media júklewde qátelik:\n%s", error)
+        try:
+            await status.edit_text("Házir bul siltemeni júklew múmkin bolmadı. Keyinirek qayta urınıń.", reply_markup=None)
+        except Exception:
+            pass
+        if ADMIN_ID:
+            try:
+                await bot.send_message(ADMIN_ID, "⚠️ Platforma media xızmetinde qátelik:\n" + error[-3500:])
+            except Exception:
+                logger.exception("Adminǵa platforma qáteligi jiberilmedi.")
+    finally:
+        if active_downloads.get(user_id) is task:
+            active_downloads.pop(user_id, None)
+
+
 @dp.message(F.text)
 async def link_handler(message: Message):
     user_id = message.from_user.id
     running_task = active_downloads.get(user_id)
     if running_task and not running_task.done():
         await message.answer("⏳ Aldıńǵı fayl ele júklenip atır. Tamam bolǵannan keyin jańa silteme jiberiń.")
+        return
+
+    platform_match = PLATFORM_URL_RE.search(message.text or "")
+    if platform_match:
+        await handle_platform_link(message, platform_match.group(0).rstrip(".,)"))
         return
 
     parsed = parse_post_link(message.text)
