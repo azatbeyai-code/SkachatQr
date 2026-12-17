@@ -98,16 +98,14 @@ async def resolve_archive_channel():
     return chat.id
 
 
-async def add_video_watermark(source: Path, output: Path) -> Path:
-    """Burn the compact transparent bot logo into video with high-quality H.264."""
+async def add_video_watermark(source: Path, output: Path, status: Message, duration: int = 0) -> Path:
+    """Burn the bot logo into video and report real FFmpeg processing progress."""
     logo_b64 = Path(__file__).parent / "assets" / "skachatqr_logo.png.b64"
     if not logo_b64.is_file():
         raise FileNotFoundError(f"Watermark logo asset missing: {logo_b64}")
     logo_path = output.with_name("skachatqr_watermark.png")
     logo_path.write_bytes(base64.b64decode(logo_b64.read_text(encoding="ascii").strip()))
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-    # Keep the stored frame orientation and metadata. Only the video stream is
-    # re-encoded; audio is stream-copied whenever the MP4 container supports it.
     vf = (
         "[1:v]scale=w=120:h=-1,"
         "format=rgba,colorchannelmixer=aa=0.78[wm];"
@@ -119,13 +117,38 @@ async def add_video_watermark(source: Path, output: Path) -> Path:
         "-map", "[v]", "-map", "0:a?", "-map_metadata", "0",
         "-c:v", "libx264", "-preset", "slow", "-crf", "15",
         "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "copy",
-        "-movflags", "+faststart", str(output),
+        "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", str(output),
     ]
     try:
-        await asyncio.to_thread(subprocess.run, cmd, check=True, capture_output=True, text=True)
-    except subprocess.CalledProcessError as exc:
-        details = (exc.stderr or str(exc))[-2500:]
-        raise RuntimeError(f"FFmpeg watermark processing failed: {details}") from exc
+        await update_progress(status, "🎬 Videoǵa logo qoyılıp atır", 0, max(duration, 1))
+        process = await asyncio.create_subprocess_exec(
+            *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
+        )
+        last_percent = -1
+        output_lines = []
+        async for raw_line in process.stdout:
+            line = raw_line.decode("utf-8", errors="replace").strip()
+            if line.startswith("out_time_ms=") and duration > 0:
+                try:
+                    elapsed = int(line.split("=", 1)[1]) / 1_000_000
+                    percent = min(99, int(elapsed * 100 / duration))
+                    if percent >= last_percent + 2:
+                        last_percent = percent
+                        await update_progress(status, "🎬 Videoǵa logo qoyılıp atır", percent, 100)
+                except ValueError:
+                    pass
+            elif line and not line.startswith(("frame=", "fps=", "bitrate=", "total_size=", "out_time=", "dup_frames=", "drop_frames=", "speed=", "progress=")):
+                output_lines.append(line)
+                output_lines = output_lines[-20:]
+        return_code = await process.wait()
+        if return_code:
+            raise RuntimeError("FFmpeg watermark processing failed: " + "\n".join(output_lines)[-2500:])
+        await update_progress(status, "🎬 Video tayar bolıp atır", 100, 100)
+    except asyncio.CancelledError:
+        if "process" in locals() and process.returncode is None:
+            process.kill()
+            await process.wait()
+        raise
     finally:
         try:
             logo_path.unlink(missing_ok=True)
@@ -134,7 +157,6 @@ async def add_video_watermark(source: Path, output: Path) -> Path:
     if not output.is_file() or output.stat().st_size == 0:
         raise RuntimeError("Watermarked video output was not created.")
     return output
-
 
 LINK_RE = re.compile(
     r"(?:https?://)?(?:www\.)?(?:t\.me|telegram\.me)/(?:s/)?"
@@ -241,7 +263,7 @@ async def link_handler(message: Message):
                 # Watermarking requires video re-encoding. Use high-quality H.264
                 # (CRF 15 / slow) and copy the original audio stream without re-encoding.
                 watermarked_path = Path(temp_dir) / "watermarked_video.mp4"
-                upload_path = await add_video_watermark(media_path, watermarked_path)
+                upload_path = await add_video_watermark(media_path, watermarked_path, status, video.duration or 0)
                 archived = await user_client.send_video(
                     archive_chat_id,
                     str(upload_path),
