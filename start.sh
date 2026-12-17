@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 set -eu
 
 : "${BOT_TOKEN:?BOT_TOKEN environment variable is required}"
