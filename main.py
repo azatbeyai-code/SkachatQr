@@ -639,7 +639,7 @@ async def handle_super_download_link(message: Message, url: str):
             options = {
                 "outtmpl": os.path.join(temp_dir, "%(title).80s_%(id)s.%(ext)s"),
                 "format": "bestvideo*+bestaudio/best",
-                "merge_output_format": "mp4",
+                # Keep the original codecs; if streams need combining, yt-dlp remuxes without re-encoding.
                 "noplaylist": True,
                 "quiet": True,
                 "no_warnings": True,
