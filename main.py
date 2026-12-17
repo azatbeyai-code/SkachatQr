@@ -233,6 +233,18 @@ async def link_handler(message: Message):
                 )
 
             if file_size > BOT_UPLOAD_LIMIT:
+                # The linked personal account must resolve the recipient as a Telegram peer.
+                # A public username is the reliable way to address a user who has only
+                # interacted with the bot and is not in the account's contacts.
+                recipient_username = (message.from_user.username or "").strip()
+                if not recipient_username:
+                    await status.edit_text(
+                        "⚠️ Fayl 48 MB-dan úlken. Sizge jeke Telegram akkauntı arqalı "
+                        "tuwrı jiberiw ushın Telegram profilıńızǵa username (@username) "
+                        "ornatıń, keyin siltemeni qayta jiberiń."
+                    )
+                    return
+
                 await update_progress(status, "📤 Fayl jiberilip atır", 0, file_size)
                 action = ChatAction.UPLOAD_VIDEO if is_video else ChatAction.UPLOAD_DOCUMENT
                 action_task = asyncio.create_task(keep_chat_action(message.chat.id, action))
@@ -248,7 +260,7 @@ async def link_handler(message: Message):
                 try:
                     await send_large_file_via_user_account(
                         recipient_id=message.from_user.id,
-                        recipient_username=message.from_user.username,
+                        recipient_username=recipient_username,
                         file_path=media_path,
                         is_video=is_native_video,
                         progress_callback=large_upload_progress,
