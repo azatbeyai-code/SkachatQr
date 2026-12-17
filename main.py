@@ -233,9 +233,11 @@ def admin_status_text() -> str:
     )
     return (
         "⚙️ Admin basqarıw bólimi\n\n"
-        f"Videoǵa logo basıw: {state}\n"
+        f"Logo hám bot reklaması: {state}\n"
         f"{action}\n\n"
-        "Tómendegi túymeler arqalı ózińiz tańlań."
+        "ASHIQ: logotip hám bot reklaması qosıladı.\n"
+        "JAWIQ: ekewi de óshirilip, video original túrinde jiberiledi.\n\n"
+        "Tómendegi túymeler arqalı tańlań."
     )
 
 
@@ -367,7 +369,8 @@ async def link_handler(message: Message):
 
             request_id = f"{message.chat.id}_{message.message_id}"
             archive_caption = f"Buyırtpa ID: {request_id}"
-            user_caption = "@SkachatQr_bot — tez hám qolay media júklew!"
+            # The admin switch controls both the video logo and the bot promo caption.
+            user_caption = "@SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else ""
             if video_media:
                 if watermark_enabled:
                     logger.info("Video watermark is ENABLED for request %s.", request_id)
@@ -408,7 +411,7 @@ async def link_handler(message: Message):
                 chat_id=message.chat.id,
                 from_chat_id=archive_chat_id,
                 message_id=archived.id,
-                caption=user_caption,
+                caption=user_caption if watermark_enabled else "",
             )
 
             await update_progress(status, progress_label, 100, 100)
