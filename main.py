@@ -132,7 +132,7 @@ async def add_video_watermark(source: Path, output: Path, status: Message, durat
                 try:
                     elapsed = int(line.split("=", 1)[1]) / 1_000_000
                     percent = min(84, 45 + int(elapsed * 40 / duration))
-                    if percent >= last_watermark_percent + 1:
+                    if percent >= last_watermark_percent + 2:
                         last_watermark_percent = percent
                         await update_progress(status, "📥 Video júklenip atır", percent, 100)
                 except ValueError:
