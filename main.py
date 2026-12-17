@@ -16,7 +16,7 @@ from aiogram.enums import ChatAction
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     BotCommand, BotCommandScopeChat, BotCommandScopeDefault,
-    CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message,
+    CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, Message,
 )
 from dotenv import load_dotenv
 from pyrogram import Client, raw, utils
@@ -368,7 +368,7 @@ async def link_handler(message: Message):
             if video_media:
                 await bot.send_video(
                     chat_id=message.chat.id,
-                    video=upload_path.open("rb"),
+                    video=FSInputFile(str(upload_path)),
                     caption=user_caption,
                     width=video_width,
                     height=video_height,
@@ -378,31 +378,31 @@ async def link_handler(message: Message):
             elif source_message.photo:
                 await bot.send_photo(
                     chat_id=message.chat.id,
-                    photo=upload_path.open("rb"),
+                    photo=FSInputFile(str(upload_path)),
                     caption=user_caption,
                 )
             elif source_message.audio:
                 await bot.send_audio(
                     chat_id=message.chat.id,
-                    audio=upload_path.open("rb"),
+                    audio=FSInputFile(str(upload_path)),
                     caption=user_caption,
                 )
             elif source_message.animation:
                 await bot.send_animation(
                     chat_id=message.chat.id,
-                    animation=upload_path.open("rb"),
+                    animation=FSInputFile(str(upload_path)),
                     caption=user_caption,
                 )
             elif source_message.voice:
                 await bot.send_voice(
                     chat_id=message.chat.id,
-                    voice=upload_path.open("rb"),
+                    voice=FSInputFile(str(upload_path)),
                     caption=user_caption,
                 )
             else:
                 await bot.send_document(
                     chat_id=message.chat.id,
-                    document=upload_path.open("rb"),
+                    document=FSInputFile(str(upload_path)),
                     caption=user_caption,
                 )
 
