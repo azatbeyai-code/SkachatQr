@@ -120,14 +120,24 @@ async def add_video_watermark(source: Path, output: Path, status: Message, durat
         "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", str(output),
     ]
     try:
-        await status.edit_text("⏳ Fayl tayarlanıp atır...", reply_markup=cancel_keyboard())
+        await update_progress(status, "📥 Video júklenip atır", 45, 100)
         process = await asyncio.create_subprocess_exec(
             *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
         )
         output_lines = []
+        last_watermark_percent = 45
         async for raw_line in process.stdout:
             line = raw_line.decode("utf-8", errors="replace").strip()
-            if line and not line.startswith(("frame=", "fps=", "bitrate=", "total_size=", "out_time=", "dup_frames=", "drop_frames=", "speed=", "progress=")):
+            if line.startswith("out_time_ms=") and duration > 0:
+                try:
+                    elapsed = int(line.split("=", 1)[1]) / 1_000_000
+                    percent = min(84, 45 + int(elapsed * 40 / duration))
+                    if percent >= last_watermark_percent + 1:
+                        last_watermark_percent = percent
+                        await update_progress(status, "📥 Video júklenip atır", percent, 100)
+                except ValueError:
+                    pass
+            elif line and not line.startswith(("frame=", "fps=", "bitrate=", "total_size=", "out_time=", "dup_frames=", "drop_frames=", "speed=", "progress=")):
                 output_lines.append(line)
                 output_lines = output_lines[-20:]
         return_code = await process.wait()
@@ -218,7 +228,9 @@ async def link_handler(message: Message):
             return
 
         with tempfile.TemporaryDirectory(prefix="skachatqr_") as temp_dir:
-            await update_progress(status, "📥 Fayl júklenip atır", 0, 100)
+            is_video = bool(source_message.video)
+            progress_label = "📥 Video júklenip atır" if is_video else "📥 Fayl júklenip atır"
+            await update_progress(status, progress_label, 0, 100)
             last_download_update = -2
 
             async def download_progress(current, total, *_):
@@ -226,7 +238,8 @@ async def link_handler(message: Message):
                 percent = int(current * 100 / total) if total else 0
                 if percent >= last_download_update + 2 or current >= total:
                     last_download_update = percent
-                    await update_progress(status, "📥 Fayl júklenip atır", current, total)
+                    overall = current * (45 if is_video else 85) / total if total else 0
+                    await update_progress(status, progress_label, overall, 100)
 
             downloaded = await user_client.download_media(
                 source_message,
@@ -244,7 +257,8 @@ async def link_handler(message: Message):
                 percent = int(current * 100 / total) if total else 0
                 if percent >= last_archive_update + 2 or current >= total:
                     last_archive_update = percent
-                    await update_progress(status, "📦 Jabıq arxiv kanalǵa júklenip atır", current, total)
+                    overall = 85 + (current * 12 / total) if total else 85
+                    await update_progress(status, progress_label, overall, 100)
 
             request_id = f"{message.chat.id}_{message.message_id}"
             caption = "@SkachatQr_bot — tez hám qolay media júklew!"
@@ -285,13 +299,14 @@ async def link_handler(message: Message):
                     archive_chat_id, str(media_path), caption=caption, progress=archive_progress
                 )
 
-            await status.edit_text("📤 Arxivdan sizge jiberilip atır...", reply_markup=cancel_keyboard())
+            await update_progress(status, progress_label, 97, 100)
             # The bot copies the archived post; the personal account never messages users.
             await bot.copy_message(
                 chat_id=message.chat.id,
                 from_chat_id=archive_chat_id,
                 message_id=archived.id,
             )
+            await update_progress(status, progress_label, 100, 100)
         await status.delete()
 
     except asyncio.CancelledError:
