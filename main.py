@@ -149,6 +149,9 @@ async def send_large_file_via_user_account(
 
 @dp.message(CommandStart())
 async def start_handler(message: Message):
+    if message.from_user and message.from_user.id in active_downloads:
+        await message.answer("⏳ Aldıńǵı video júklenip atır. Ol tamam bolǵanınsha kútiń.")
+        return
     await message.answer(
         "Sálem! 👋\n"
         "Telegram jazbasınıń siltemesin jiberiń — media faylın alıp beremen."
@@ -182,7 +185,7 @@ async def link_handler(message: Message):
     try:
         source_message = await user_client.get_messages(chat_id, message_id)
         if not source_message or not source_message.media:
-            await status.edit_text("Bul siltemede júklewge bolatuǵın media tabılmadı.")
+            await status.edit_text("Bul siltemede júklewge bolatuǵın media tabılmadı.", reply_markup=None)
             return
 
         with tempfile.TemporaryDirectory(prefix="skachatqr_") as temp_dir:
