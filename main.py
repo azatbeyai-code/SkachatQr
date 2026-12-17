@@ -34,6 +34,35 @@ SESSION_STRING = os.getenv("SESSION_STRING", "").strip()
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0") or 0)
 SETTINGS_PATH = Path(__file__).parent / "settings.json"
 
+LANGUAGES_PATH = Path(__file__).parent / "languages.json"
+TEXTS = {
+"kaa":{"choose":"🌐 Tilıńizdi tańlań:","welcome":"Assalawma aleykum, {name}! 👋\n\n🤖 Bot xızmetleri:\n📥 Instagram — Reels hám ashıq postlar\n🎵 TikTok — videolardı júklew\n▶️ YouTube — video hám audio júklew\n✈️ Telegram — kanal jazbalarınan media alıw\n🎧 Videodan MP3 ajıratıp alıw\n\nSiltemeni jiberiń — platformanı ózim anıqlayman.","cancel":"❌ Biykar etiw","video":"📥 Video júklenip atır","file":"📥 Fayl júklenip atır","platform_status":"⏳ Silteme tekserilip, media júklenip atır...","audio_prompt":"🎵 Videodan audio kerekpe?","audio_yes":"🎵 Awa, kerek","audio_no":"❌ Kerek emes","language_saved":"✅ Til saqlandı!"},
+"uz":{"choose":"🌐 Tilni tanlang:","welcome":"Assalomu alaykum, {name}! 👋\n\n🤖 Bot xizmatlari:\n📥 Instagram — Reels va ochiq postlarni yuklash\n🎵 TikTok — videolarni yuklash\n▶️ YouTube — video va audio yuklash\n✈️ Telegram — kanal postlaridan media olish\n🎧 Videodan MP3 ajratib olish\n\nHavolani yuboring — platformani o‘zim aniqlayman.","cancel":"❌ Bekor qilish","video":"📥 Video yuklanmoqda","file":"📥 Fayl yuklanmoqda","platform_status":"⏳ Havola tekshirilmoqda, media yuklanmoqda...","audio_prompt":"🎵 Videodan audio kerakmi?","audio_yes":"🎵 Ha, kerak","audio_no":"❌ Kerak emas","language_saved":"✅ Til saqlandi!"},
+"ru":{"choose":"🌐 Выберите язык:","welcome":"Здравствуйте, {name}! 👋\n\n🤖 Возможности бота:\n📥 Instagram — загрузка Reels и открытых публикаций\n🎵 TikTok — загрузка видео\n▶️ YouTube — загрузка видео и аудио\n✈️ Telegram — получение медиа из публикаций каналов\n🎧 Извлечение MP3 из видео\n\nОтправьте ссылку — платформу определю автоматически.","cancel":"❌ Отменить","video":"📥 Загружается видео","file":"📥 Загружается файл","platform_status":"⏳ Проверяю ссылку и загружаю медиа...","audio_prompt":"🎵 Извлечь аудио из видео?","audio_yes":"🎵 Да, нужно","audio_no":"❌ Не нужно","language_saved":"✅ Язык сохранён!"}
+}
+def load_user_languages():
+    try:
+        data = json.loads(LANGUAGES_PATH.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return {}
+user_languages = load_user_languages()
+def tr(user_id, key):
+    lang = user_languages.get(str(user_id), "kaa")
+    return TEXTS.get(lang, TEXTS["kaa"]).get(key, TEXTS["kaa"].get(key, key))
+def language_keyboard():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Qaraqalpaqsha", callback_data="language:kaa")],
+        [InlineKeyboardButton(text="O‘zbekcha", callback_data="language:uz")],
+        [InlineKeyboardButton(text="Русский", callback_data="language:ru")],
+    ])
+async def save_user_language(user_id, language):
+    user_languages[str(user_id)] = language
+    temp = LANGUAGES_PATH.with_suffix(".json.tmp")
+    temp.write_text(json.dumps(user_languages, ensure_ascii=False, indent=2), encoding="utf-8")
+    temp.replace(LANGUAGES_PATH)
+
+
 
 def load_watermark_setting() -> bool:
     try:
@@ -237,21 +266,39 @@ def parse_post_link(text: str):
 
 @dp.message(CommandStart())
 async def start_handler(message: Message):
-    if message.from_user and message.from_user.id in active_downloads:
-        await message.answer("⏳ Aldıńǵı fayl júklenip atır. Tamam bolǵanınsha kútiń.")
+    user_id = message.from_user.id if message.from_user else message.chat.id
+    if user_id in active_downloads:
+        await message.answer(tr(user_id, "start_again"))
+        return
+    if str(user_id) not in user_languages:
+        await message.answer(tr(user_id, "choose"), reply_markup=language_keyboard())
         return
     display_name = message.from_user.full_name if message.from_user else "dos"
-    await message.answer(
-        f"Assalawma aleykum, {display_name}! 👋\n\n"
-        "🤖 Bot xızmetleri:\n"
-        "📥 Instagram — Reels hám ashıq postlar\n"
-        "🎵 TikTok — videolardı júklew\n"
-        "▶️ YouTube — video hám audio júklew\n"
-        "✈️ Telegram — kanal jazbalarınan media alıw\n"
-        "🎧 Videodan MP3 ajıratıp alıw\n\n"
-        "Siltemeni jiberiń — platformanı ózim anıqlayman."
-        + ("\n\n📢 @SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else "")
-    )
+    await message.answer(tr(user_id, "welcome").format(name=display_name) + ("\n\n📢 @SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else ""))
+
+
+@dp.message(Command("language"))
+async def language_command_handler(message: Message):
+    user_id = message.from_user.id if message.from_user else message.chat.id
+    await message.answer(tr(user_id, "choose"), reply_markup=language_keyboard())
+
+
+@dp.callback_query(F.data.startswith("language:"))
+async def language_callback_handler(callback: CallbackQuery):
+    language = callback.data.split(":", 1)[1]
+    if language not in TEXTS:
+        await callback.answer()
+        return
+    try:
+        await save_user_language(callback.from_user.id, language)
+    except OSError:
+        logger.exception("Could not save language preference.")
+        await callback.answer("Could not save language.", show_alert=True)
+        return
+    if callback.message:
+        await callback.message.edit_text(tr(callback.from_user.id, "language_saved"))
+        await callback.message.answer(tr(callback.from_user.id, "welcome").format(name=callback.from_user.full_name) + ("\n\n📢 @SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else ""))
+    await callback.answer()
 
 
 def admin_keyboard() -> InlineKeyboardMarkup:
