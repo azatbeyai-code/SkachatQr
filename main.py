@@ -179,8 +179,9 @@ async def start_handler(message: Message):
     if message.from_user and message.from_user.id in active_downloads:
         await message.answer("⏳ Aldıńǵı fayl júklenip atır. Tamam bolǵanınsha kútiń.")
         return
+    display_name = message.from_user.full_name if message.from_user else "dos"
     await message.answer(
-        "Sálem! 👋\n"
+        f"Assalawma aleykum, {display_name}! 👋\n"
         "Telegram jazbasınıń siltemesin jiberiń — media faylın alıp beremen."
     )
 
