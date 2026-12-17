@@ -301,14 +301,14 @@ async def language_callback_handler(callback: CallbackQuery):
     await callback.answer()
 
 
-def admin_keyboard() -> InlineKeyboardMarkup:
+def admin_keyboard(user_id: int | None = None) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
-            text=("✅ Logo basıw ASHIQ" if watermark_enabled else "Logo basıw: ASHIQ"),
+            text=(("✅ " if watermark_enabled else "") + tr(user_id, "logo_on")),
             callback_data="admin_watermark_on",
         )],
         [InlineKeyboardButton(
-            text=("⛔ Logo basıw JAWIQ" if not watermark_enabled else "Logo basıw: JAWIQ"),
+            text=(("⛔ " if not watermark_enabled else "") + tr(user_id, "logo_off")),
             callback_data="admin_watermark_off",
         )],
     ])
@@ -334,13 +334,13 @@ def admin_status_text() -> str:
 async def set_watermark_setting(enabled: bool, callback: CallbackQuery) -> None:
     global watermark_enabled
     if not ADMIN_ID or callback.from_user.id != ADMIN_ID:
-        await callback.answer("Bul bólim tek admin ushın.", show_alert=True)
+        await callback.answer(tr(callback.from_user.id, "admin_only"), show_alert=True)
         return
     try:
         save_watermark_setting(enabled)
     except OSError:
         logger.exception("Could not save watermark setting.")
-        await callback.answer("Sazlamanı saqlawda qátelik.", show_alert=True)
+        await callback.answer(tr(callback.from_user.id, "save_error"), show_alert=True)
         return
 
     watermark_enabled = enabled
@@ -358,7 +358,7 @@ async def set_watermark_setting(enabled: bool, callback: CallbackQuery) -> None:
 async def admin_handler(message: Message):
     if not message.from_user or message.from_user.id != ADMIN_ID or not ADMIN_ID:
         return
-    await message.answer(admin_status_text(), reply_markup=admin_keyboard())
+    await message.answer(admin_status_text(message.from_user.id), reply_markup=admin_keyboard(message.from_user.id))
 
 
 @dp.callback_query(F.data == "admin_watermark_on")
@@ -772,7 +772,7 @@ async def main():
 
         # Show /admin only in the administrator's Telegram command menu.
         await bot.set_my_commands(
-            [BotCommand(command="start", description="Botty baslaw")],
+            [BotCommand(command="start", description="Botty baslaw"), BotCommand(command="language", description="Til / Язык")],
             scope=BotCommandScopeDefault(),
         )
         if ADMIN_ID:
