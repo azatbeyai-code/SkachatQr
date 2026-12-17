@@ -471,7 +471,7 @@ async def handle_platform_link(message: Message, url: str):
         error = traceback.format_exc()
         logger.error("Platformadan media júklewde qátelik:\n%s", error)
         try:
-            await status.edit_text("Házir bul siltemeni júklew múmkin bolmadı. Keyinirek qayta urınıń.", reply_markup=None)
+            await status.edit_text("Keshiriń, házir bul xızmette waqıtsha qátelik júz berdi. Keyinirek qayta urınıp kóriń.", reply_markup=None)
         except Exception:
             pass
         await report_error_to_archive("Instagram / TikTok / YouTube", message, error)
@@ -668,10 +668,13 @@ async def link_handler(message: Message):
     except Exception:
         error = traceback.format_exc()
         logger.error("Media júklewde qátelik:\n%s", error)
-        await status.edit_text(
-            "Házir bul xızmet waqıtsha islemey tur. Keyinirek qayta urınıp kóriń.",
-            reply_markup=None,
-        )
+        try:
+            await status.edit_text(
+                "Keshiriń, házir bul xızmette waqıtsha qátelik júz berdi. Keyinirek qayta urınıp kóriń.",
+                reply_markup=None,
+            )
+        except Exception:
+            logger.exception("Paydalanıwshıǵa qátelik xabarın kórsetiw múmkin bolmadı.")
         await report_error_to_archive("Telegram media júklew", message, error)
         if ADMIN_ID:
             try:
