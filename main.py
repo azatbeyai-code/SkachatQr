@@ -68,6 +68,7 @@ dp = Dispatcher()
 user_client = None
 archive_chat_id = None
 active_downloads: dict[int, asyncio.Task] = {}
+pending_audio_requests: dict[int, int] = {}  # archive audio message ID -> requesting user ID
 
 
 def cancel_keyboard() -> InlineKeyboardMarkup:
@@ -281,6 +282,45 @@ async def admin_watermark_off_handler(callback: CallbackQuery):
     await set_watermark_setting(False, callback)
 
 
+@dp.callback_query(F.data.startswith("audio_yes:"))
+async def audio_yes_handler(callback: CallbackQuery):
+    try:
+        audio_message_id = int(callback.data.split(":", 1)[1])
+    except (ValueError, AttributeError):
+        await callback.answer("Audio tabılmadı.", show_alert=True)
+        return
+    if pending_audio_requests.get(audio_message_id) != callback.from_user.id:
+        await callback.answer("Bul soraw sizge tiyisli emes yamasa waqıtı ótken.", show_alert=True)
+        return
+    try:
+        await bot.copy_message(
+            chat_id=callback.message.chat.id,
+            from_chat_id=archive_chat_id,
+            message_id=audio_message_id,
+        )
+        pending_audio_requests.pop(audio_message_id, None)
+        await callback.message.delete()
+        await callback.answer("Audio jiberildi! 🎵")
+    except Exception:
+        logger.exception("Could not deliver requested extracted audio.")
+        await callback.answer("Audionı jiberiwde qátelik. Qayta urınıp kóriń.", show_alert=True)
+
+
+@dp.callback_query(F.data.startswith("audio_no:"))
+async def audio_no_handler(callback: CallbackQuery):
+    try:
+        audio_message_id = int(callback.data.split(":", 1)[1])
+    except (ValueError, AttributeError):
+        await callback.answer()
+        return
+    if pending_audio_requests.get(audio_message_id) != callback.from_user.id:
+        await callback.answer("Bul soraw sizge tiyisli emes yamasa waqıtı ótken.", show_alert=True)
+        return
+    pending_audio_requests.pop(audio_message_id, None)
+    await callback.message.delete()
+    await callback.answer()
+
+
 @dp.callback_query(F.data == "cancel_download")
 async def cancel_download_handler(callback: CallbackQuery):
     user_id = callback.from_user.id
@@ -416,6 +456,43 @@ async def link_handler(message: Message):
             )
 
             await update_progress(status, progress_label, 100, 100)
+
+            # After delivering a video, prepare its audio in the private archive.
+            # The user can request it with one tap; declining removes the prompt.
+            if video_media:
+                audio_path = Path(temp_dir) / "extracted_audio.mp3"
+                ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+                audio_cmd = [
+                    ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+                    "-i", str(upload_path), "-vn", "-map", "0:a:0",
+                    "-codec:a", "libmp3lame", "-q:a", "2", str(audio_path),
+                ]
+                audio_result = await asyncio.create_subprocess_exec(
+                    *audio_cmd, stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                )
+                _, audio_error = await audio_result.communicate()
+                if audio_result.returncode == 0 and audio_path.is_file() and audio_path.stat().st_size:
+                    archived_audio = await user_client.send_audio(
+                        archive_chat_id, str(audio_path), caption=None
+                    )
+                    pending_audio_requests[archived_audio.id] = user_id
+                    audio_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+                        InlineKeyboardButton(
+                            text="🎵 Awa, kerek",
+                            callback_data=f"audio_yes:{archived_audio.id}",
+                        ),
+                        InlineKeyboardButton(
+                            text="❌ Kerek emes",
+                            callback_data=f"audio_no:{archived_audio.id}",
+                        ),
+                    ]])
+                    await message.answer("🎵 Videodan audio kerekpe?", reply_markup=audio_keyboard)
+                else:
+                    logger.info(
+                        "Audio extraction unavailable for request %s: %s",
+                        request_id, audio_error.decode("utf-8", errors="replace")[-1200:],
+                    )
         await status.delete()
 
     except asyncio.CancelledError:
