@@ -398,7 +398,7 @@ async def link_handler(message: Message):
                     caption=user_caption,
                     width=video_width,
                     height=video_height,
-                    duration=video_duration,
+                    duration=int(video_duration) if video_duration is not None else None,
                     supports_streaming=True,
                 )
             elif source_message.photo:
