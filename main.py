@@ -345,8 +345,15 @@ async def audio_yes_handler(callback: CallbackQuery):
         await callback.message.delete()
         await callback.answer("Audio jiberildi! 🎵")
     except Exception:
-        logger.exception("Could not deliver requested extracted audio.")
-        await callback.answer("Audionı jiberiwde qátelik. Qayta urınıp kóriń.", show_alert=True)
+        error = traceback.format_exc()
+        logger.error("Could not deliver requested extracted audio:\n%s", error)
+        if callback.message:
+            try:
+                await callback.message.delete()
+            except Exception:
+                logger.debug("Could not remove failed audio prompt.", exc_info=True)
+            await report_error_to_archive("Videodan audio jiberiw", callback.message, error)
+        await callback.answer()
 
 
 @dp.callback_query(F.data.startswith("audio_no:"))
