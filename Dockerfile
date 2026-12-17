@@ -15,7 +15,7 @@ FROM python:3.13-slim-bookworm
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl libssl3 zlib1g \
+    bash ca-certificates curl libssl3 zlib1g \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=bot-api-build /usr/local/bin/telegram-bot-api /usr/local/bin/telegram-bot-api
 WORKDIR /app
