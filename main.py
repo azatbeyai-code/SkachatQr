@@ -7,12 +7,9 @@ import traceback
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F
-from aiogram.client.session.aiohttp import AiohttpSession
-from aiogram.client.telegram import TelegramAPIServer
 from aiogram.filters import CommandStart
 from aiogram.enums import ChatAction
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
-from aiogram.types.input_file import InputFile
 from dotenv import load_dotenv
 from pyrogram import Client
 from pyrogram.errors import MessageEmpty, MessageIdInvalid, PeerIdInvalid
@@ -24,6 +21,7 @@ API_ID = int(os.getenv("API_ID", "0"))
 API_HASH = os.getenv("API_HASH", "").strip()
 SESSION_STRING = os.getenv("SESSION_STRING", "").strip()
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0") or 0)
+ARCHIVE_CHANNEL_ID = os.getenv("ARCHIVE_CHANNEL_ID", "").strip()
 
 if not BOT_TOKEN or not API_ID or not API_HASH or not SESSION_STRING:
     raise RuntimeError("BOT_TOKEN, API_ID, API_HASH hám SESSION_STRING environment variables kerek.")
@@ -34,8 +32,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("skachatqr")
 
-local_api = TelegramAPIServer.from_base("http://127.0.0.1:8081", is_local=True)
-bot = Bot(token=BOT_TOKEN, session=AiohttpSession(api=local_api))
+bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 user_client = None
 active_downloads: dict[int, asyncio.Task] = {}
@@ -47,14 +44,6 @@ def cancel_keyboard() -> InlineKeyboardMarkup:
             InlineKeyboardButton(text="❌ Отмена", callback_data="cancel_download")
         ]]
     )
-
-
-# Telegram Local Bot API server upload ceiling (2,000 MB).
-BOT_UPLOAD_LIMIT = 2_000_000_000
-
-
-class FileTooLargeError(Exception):
-    """The file exceeds the Local Bot API upload size."""
 
 
 def progress_bar(percent: float, width: int = 12) -> str:
@@ -76,27 +65,6 @@ async def update_progress(status: Message, phase: str, current: int, total: int)
         # Telegram may reject an unchanged message; progress must continue regardless.
         if "message is not modified" not in str(exc).lower():
             logger.debug("Progress update skipped: %s", exc)
-
-
-class ProgressInputFile(InputFile):
-    """Stream a local file to the Bot API while reporting real upload progress."""
-
-    def __init__(self, path: Path, callback, filename: str):
-        super().__init__(filename=filename, chunk_size=64 * 1024)
-        self.path = path
-        self.callback = callback
-
-    async def read(self, bot):
-        total = self.path.stat().st_size
-        sent = 0
-        with self.path.open("rb") as file:
-            while True:
-                chunk = file.read(self.chunk_size)
-                if not chunk:
-                    break
-                sent += len(chunk)
-                await self.callback(sent, total)
-                yield chunk
 
 
 LINK_RE = re.compile(
@@ -147,6 +115,10 @@ async def link_handler(message: Message):
         )
         return
 
+    if not ARCHIVE_CHANNEL_ID:
+        await message.answer("⚠️ Arxiv kanal sozlanbaǵan. Admin ARCHIVE_CHANNEL_ID parametrin kirgiziwi kerek.")
+        return
+
     chat_id, message_id = parsed
     current_task = asyncio.current_task()
     active_downloads[user_id] = current_task
@@ -181,60 +153,33 @@ async def link_handler(message: Message):
                 raise RuntimeError("Media faylı júklenbedi.")
 
             media_path = Path(downloaded)
-            file_size = media_path.stat().st_size
-            # Telegram's native video media is MP4-compatible. Video documents may
-            # be MKV, MOV, WEBM, etc.; keep those as documents to preserve the
-            # original filename, extension, and container format.
-            is_native_video = source_message.video is not None
-            video_width = source_message.video.width if is_native_video else None
-            video_height = source_message.video.height if is_native_video else None
-            video_duration = source_message.video.duration if is_native_video else None
-            is_video = is_native_video or (
-                source_message.document is not None
-                and (source_message.document.mime_type or "").startswith("video/")
-            )
+            # Upload to the private archive channel with the user account.
+            archive_chat = int(ARCHIVE_CHANNEL_ID) if ARCHIVE_CHANNEL_ID.lstrip("-").isdigit() else ARCHIVE_CHANNEL_ID
+            last_archive_update = 0
 
-            if file_size > BOT_UPLOAD_LIMIT:
-                raise FileTooLargeError(
-                    "Fayl 2,000 MB sheginen úlken. Telegram Local Bot API bul ólshemnen úlken fayldı qabıl etpeydi."
-                )
-
-            last_upload_update = 0
-
-            async def bot_upload_progress(current, total):
-                nonlocal last_upload_update
+            async def archive_progress(current, total, *_):
+                nonlocal last_archive_update
                 percent = int(current * 100 / total) if total else 0
-                if percent >= last_upload_update + 2 or current >= total:
-                    last_upload_update = percent
-                    await update_progress(status, "📤 Fayl jiberilip atır", current, total)
+                if percent >= last_archive_update + 2 or current >= total:
+                    last_archive_update = percent
+                    await update_progress(status, "📦 Arxiv kanalǵa júklenip atır", current, total)
 
-            upload = ProgressInputFile(media_path, bot_upload_progress, media_path.name)
-            action = ChatAction.UPLOAD_VIDEO if is_video else ChatAction.UPLOAD_DOCUMENT
-            action_task = asyncio.create_task(keep_chat_action(message.chat.id, action))
-            try:
-                if source_message.video:
-                    await message.answer_video(
-                        upload,
-                        caption="✅ Tayın!",
-                        duration=video_duration,
-                        width=video_width,
-                        height=video_height,
-                        supports_streaming=True,
-                    )
-                elif source_message.photo:
-                    await message.answer_photo(upload, caption="✅ Tayın!")
-                elif source_message.audio:
-                    await message.answer_audio(upload, caption="✅ Tayın!")
-                elif source_message.animation:
-                    await message.answer_animation(upload, caption="✅ Tayın!")
-                elif source_message.voice:
-                    await message.answer_voice(upload, caption="✅ Tayın!")
-                else:
-                    await message.answer_document(upload, caption="✅ Tayın!")
-            finally:
-                action_task.cancel()
-                await asyncio.gather(action_task, return_exceptions=True)
+            caption = f"SkachatQr | Buyırtpa ID: {message.chat.id}_{message.message_id}"
+            if source_message.video:
+                archived = await user_client.send_video(archive_chat, str(media_path), caption=caption, width=video_width, height=video_height, duration=video_duration, supports_streaming=True, progress=archive_progress)
+            elif source_message.photo:
+                archived = await user_client.send_photo(archive_chat, str(media_path), caption=caption, progress=archive_progress)
+            elif source_message.audio:
+                archived = await user_client.send_audio(archive_chat, str(media_path), caption=caption, progress=archive_progress)
+            elif source_message.animation:
+                archived = await user_client.send_animation(archive_chat, str(media_path), caption=caption, progress=archive_progress)
+            elif source_message.voice:
+                archived = await user_client.send_voice(archive_chat, str(media_path), caption=caption, progress=archive_progress)
+            else:
+                archived = await user_client.send_document(archive_chat, str(media_path), caption=caption, progress=archive_progress)
 
+            await status.edit_text("📤 Arxivdan sizge jiberilip atır...", reply_markup=cancel_keyboard())
+            await bot.copy_message(chat_id=message.chat.id, from_chat_id=archive_chat, message_id=archived.id)
         await status.delete()
 
     except asyncio.CancelledError:
