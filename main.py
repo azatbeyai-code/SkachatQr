@@ -655,28 +655,20 @@ async def handle_super_download_link(message: Message, url: str):
 
             await update_progress(status, "super_progress", 2, 100)
             info = await asyncio.to_thread(download)
-            output_candidates = [
-                info.get("filepath"),
-                info.get("_filename"),
-                *[
-                    item.get("filepath")
-                    for item in (info.get("requested_downloads") or [])
-                    if isinstance(item, dict)
-                ],
-            ]
-            media_path = next(
-                (Path(p) for p in output_candidates if p and os.path.isfile(p)),
-                None,
-            )
+            final_path = info.get("filepath")
+            media_path = Path(final_path) if final_path and os.path.isfile(final_path) else None
             if media_path is None:
                 files = [
                     Path(p) for p in glob.glob(os.path.join(temp_dir, "*"))
                     if os.path.isfile(p)
                     and not p.endswith((".part", ".ytdl", ".json", ".jpg", ".webp", ".png"))
                 ]
-                if not files:
-                    raise RuntimeError("Universal extractor did not produce a downloadable file.")
-                media_path = max(files, key=lambda p: p.stat().st_size)
+                if len(files) == 1:
+                    media_path = files[0]
+                else:
+                    raise RuntimeError(
+                        "Could not verify one complete final media file; refusing to send a possibly incomplete stream."
+                    )
             extension = media_path.suffix.lower()
             video_extensions = {".mp4", ".mkv", ".mov", ".webm", ".m4v", ".avi", ".flv", ".mpeg", ".mpg"}
             audio_extensions = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".opus", ".wma"}
