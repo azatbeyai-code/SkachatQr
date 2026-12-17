@@ -297,7 +297,17 @@ async def link_handler(message: Message):
             return
 
         with tempfile.TemporaryDirectory(prefix="skachatqr_") as temp_dir:
-            is_video = bool(source_message.video)
+            # Telegram posts may contain MP4 as a document, not only as a Video object.
+            video_media = source_message.video
+            if not video_media and source_message.document:
+                mime = (source_message.document.mime_type or "").lower()
+                filename = (source_message.document.file_name or "").lower()
+                if mime.startswith("video/") or filename.endswith((".mp4", ".mov", ".m4v", ".webm", ".mkv")):
+                    video_media = source_message.document
+            is_video = bool(video_media)
+            video_duration = getattr(video_media, "duration", 0) or 0 if video_media else 0
+            video_width = getattr(video_media, "width", 0) or 0 if video_media else 0
+            video_height = getattr(video_media, "height", 0) or 0 if video_media else 0
             progress_label = "📥 Video júklenip atır" if is_video else "📥 Fayl júklenip atır"
             await update_progress(status, progress_label, 0, 100)
             last_download_update = -2
@@ -331,23 +341,24 @@ async def link_handler(message: Message):
 
             request_id = f"{message.chat.id}_{message.message_id}"
             caption = "@SkachatQr_bot — tez hám qolay media júklew!"
-            if source_message.video:
-                video = source_message.video
+            if video_media:
                 if watermark_enabled:
+                    logger.info("Video watermark is ENABLED for request %s.", request_id)
                     watermarked_path = Path(temp_dir) / "watermarked_video.mp4"
                     upload_path = await add_video_watermark(
-                        media_path, watermarked_path, status, video.duration or 0
+                        media_path, watermarked_path, status, video_duration
                     )
                 else:
+                    logger.info("Video watermark is DISABLED; sending original for request %s.", request_id)
                     # Keep the downloaded original untouched: no FFmpeg re-encoding.
                     upload_path = media_path
                 archived = await user_client.send_video(
                     archive_chat_id,
                     str(upload_path),
                     caption=caption,
-                    width=video.width or 0,
-                    height=video.height or 0,
-                    duration=video.duration or 0,
+                    width=video_width,
+                    height=video_height,
+                    duration=video_duration,
                     supports_streaming=True,
                     progress=archive_progress,
                 )
