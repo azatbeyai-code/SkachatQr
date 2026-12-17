@@ -75,6 +75,37 @@ pending_audio_requests: dict[int, int] = {}  # archive audio message ID -> reque
 PLATFORM_URL_RE = re.compile(r"https?://(?:www\.)?(?:youtube\.com|youtu\.be|m\.youtube\.com|instagram\.com|tiktok\.com|vm\.tiktok\.com|vt\.tiktok\.com)/[^\s]+", re.IGNORECASE)
 
 
+
+async def report_error_to_archive(service: str, message: Message, error_text: str) -> None:
+    """Send complete technical error details to the private archive channel."""
+    if not archive_chat_id:
+        logger.error("Cannot archive error report: archive channel is unavailable. %s", error_text)
+        return
+
+    user = message.from_user
+    user_name = user.full_name if user else "Unknown"
+    user_id = user.id if user else message.chat.id
+    username = f"@{user.username}" if user and user.username else "joq"
+    request_text = (message.text or message.caption or "Media/tekst joq").strip()
+    header = (
+        "🚨 BOT QÁTЕLIGI\n"
+        f"Xızmet: {service}\n"
+        f"Paydalanıwshı: {user_name} ({username})\n"
+        f"User ID: {user_id}\n"
+        f"Chat ID: {message.chat.id}\n"
+        f"Buyırtpa ID: {message.chat.id}_{message.message_id}\n"
+        f"Soraw: {request_text[:500]}\n\n"
+        "TOlıq texnikalıq qátelik / TRACEBACK:\n"
+    )
+    full_text = header + (error_text or "Qátelik maǵlıwmatı joq.")
+    # Telegram message limit is 4096 characters. Split without losing traceback.
+    chunks = [full_text[i:i + 3900] for i in range(0, len(full_text), 3900)]
+    try:
+        for chunk in chunks:
+            await bot.send_message(chat_id=archive_chat_id, text=chunk)
+    except Exception:
+        logger.exception("Qátelikti arxiv kanalına jiberiw múmkin bolmadı.")
+
 def cancel_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="❌ Biykar etiw", callback_data="cancel_download")
@@ -443,6 +474,7 @@ async def handle_platform_link(message: Message, url: str):
             await status.edit_text("Házir bul siltemeni júklew múmkin bolmadı. Keyinirek qayta urınıń.", reply_markup=None)
         except Exception:
             pass
+        await report_error_to_archive("Instagram / TikTok / YouTube", message, error)
         if ADMIN_ID:
             try:
                 await bot.send_message(ADMIN_ID, "⚠️ Platforma media xızmetinde qátelik:\n" + error[-3500:])
@@ -640,6 +672,7 @@ async def link_handler(message: Message):
             "Házir bul xızmet waqıtsha islemey tur. Keyinirek qayta urınıp kóriń.",
             reply_markup=None,
         )
+        await report_error_to_archive("Telegram media júklew", message, error)
         if ADMIN_ID:
             try:
                 await bot.send_message(
