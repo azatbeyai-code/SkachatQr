@@ -36,7 +36,7 @@ SETTINGS_PATH = Path(__file__).parent / "settings.json"
 
 LANGUAGES_PATH = Path(__file__).parent / "languages.json"
 TEXTS = {
-"kaa":{"choose":"🌐 Tilıńizdi tańlań:","welcome":"Assalawma aleykum, {name}! 👋\n\n🤖 Bot xızmetleri:\n📥 Instagram — Reels hám ashıq postlar\n🎵 TikTok — videolardı júklew\n▶️ YouTube — video hám audio júklew\n✈️ Telegram — kanal jazbalarınan media alıw\n🎧 Videodan MP3 ajıratıp alıw\n\nSiltemeni jiberiń — platformanı ózim anıqlayman.","cancel":"❌ Biykar etiw","video":"📥 Video júklenip atır","file":"📥 Fayl júklenip atır","platform_status":"⏳ Silteme tekserilip, media júklenip atır...","audio_prompt":"🎵 Videodan audio kerekpe?","audio_yes":"🎵 Awa, kerek","audio_no":"❌ Kerek emes","language_saved":"✅ Til saqlandı!"},
+"kaa":{"choose":"🌐 Tilıńizdi tańlań:","welcome":"Assalawma aleykum, {name}! 👋\n\n🤖 Bot xızmetleri:\n📥 Instagram — Reels hám ashıq postlar\n🎵 TikTok — videolardı júklew\n▶️ YouTube — video hám audio júklew\n✈️ Telegram — kanal jazbalarınan media alıw\n🎧 Videodan MP3 ajıratıp alıw\n\nSiltemeni jiberiń — platformanı ózim anıqlayman.","cancel":"❌ Biykar etiw","video":"video","file":"file","platform_status":"⏳ Silteme tekserilip, media júklenip atır...","audio_prompt":"🎵 Videodan audio kerekpe?","audio_yes":"🎵 Awa, kerek","audio_no":"❌ Kerek emes","language_saved":"✅ Til saqlandı!"},
 "uz":{"choose":"🌐 Tilni tanlang:","welcome":"Assalomu alaykum, {name}! 👋\n\n🤖 Bot xizmatlari:\n📥 Instagram — Reels va ochiq postlarni yuklash\n🎵 TikTok — videolarni yuklash\n▶️ YouTube — video va audio yuklash\n✈️ Telegram — kanal postlaridan media olish\n🎧 Videodan MP3 ajratib olish\n\nHavolani yuboring — platformani o‘zim aniqlayman.","cancel":"❌ Bekor qilish","video":"📥 Video yuklanmoqda","file":"📥 Fayl yuklanmoqda","platform_status":"⏳ Havola tekshirilmoqda, media yuklanmoqda...","audio_prompt":"🎵 Videodan audio kerakmi?","audio_yes":"🎵 Ha, kerak","audio_no":"❌ Kerak emas","language_saved":"✅ Til saqlandi!"},
 "ru":{"choose":"🌐 Выберите язык:","welcome":"Здравствуйте, {name}! 👋\n\n🤖 Возможности бота:\n📥 Instagram — загрузка Reels и открытых публикаций\n🎵 TikTok — загрузка видео\n▶️ YouTube — загрузка видео и аудио\n✈️ Telegram — получение медиа из публикаций каналов\n🎧 Извлечение MP3 из видео\n\nОтправьте ссылку — платформу определю автоматически.","cancel":"❌ Отменить","video":"📥 Загружается видео","file":"📥 Загружается файл","platform_status":"⏳ Проверяю ссылку и загружаю медиа...","audio_prompt":"🎵 Извлечь аудио из видео?","audio_yes":"🎵 Да, нужно","audio_no":"❌ Не нужно","language_saved":"✅ Язык сохранён!"}
 }
@@ -135,9 +135,9 @@ async def report_error_to_archive(service: str, message: Message, error_text: st
     except Exception:
         logger.exception("Qátelikti arxiv kanalına jiberiw múmkin bolmadı.")
 
-def cancel_keyboard() -> InlineKeyboardMarkup:
+def cancel_keyboard(user_id: int | None = None) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="❌ Biykar etiw", callback_data="cancel_download")
+        InlineKeyboardButton(text=tr(user_id, "cancel"), callback_data="cancel_download")
     ]])
 
 
@@ -150,9 +150,9 @@ async def update_progress(status: Message, phase: str, current: int, total: int)
     if not total:
         return
     percent = min(100, current * 100 / total)
-    text = f"{phase} ⏬\n{progress_bar(percent)} {percent:.0f}%"
+    text = f"{tr(status.chat.id, phase)} ⏬\n{progress_bar(percent)} {percent:.0f}%"
     try:
-        await status.edit_text(text, reply_markup=cancel_keyboard())
+        await status.edit_text(text, reply_markup=cancel_keyboard(status.chat.id))
     except Exception as exc:
         if "message is not modified" not in str(exc).lower():
             logger.debug("Progress update skipped: %s", exc)
@@ -376,10 +376,10 @@ async def audio_yes_handler(callback: CallbackQuery):
     try:
         audio_message_id = int(callback.data.split(":", 1)[1])
     except (ValueError, AttributeError):
-        await callback.answer("Audio tabılmadı.", show_alert=True)
+        await callback.answer(tr(callback.from_user.id, "audio_missing"), show_alert=True)
         return
     if pending_audio_requests.get(audio_message_id) != callback.from_user.id:
-        await callback.answer("Bul soraw sizge tiyisli emes yamasa waqıtı ótken.", show_alert=True)
+        await callback.answer(tr(callback.from_user.id, "not_yours"), show_alert=True)
         return
     try:
         await bot.copy_message(
@@ -390,7 +390,7 @@ async def audio_yes_handler(callback: CallbackQuery):
         )
         pending_audio_requests.pop(audio_message_id, None)
         await callback.message.delete()
-        await callback.answer("Audio jiberildi! 🎵")
+        await callback.answer(tr(callback.from_user.id, "audio_sent"))
     except Exception:
         error = traceback.format_exc()
         logger.error("Could not deliver requested extracted audio:\n%s", error)
@@ -424,9 +424,9 @@ async def cancel_download_handler(callback: CallbackQuery):
     task = active_downloads.get(user_id)
     if task and not task.done():
         task.cancel()
-        await callback.answer("Júklew biykar etilip atır.")
+        await callback.answer(tr(user_id, "cancel_started"))
     else:
-        await callback.answer("Biykar etiletuǵın júklew joq.")
+        await callback.answer(tr(user_id, "nothing_cancel"))
 
 
 
@@ -435,7 +435,7 @@ async def handle_platform_link(message: Message, url: str):
     user_id = message.from_user.id
     task = asyncio.current_task()
     active_downloads[user_id] = task
-    status = await message.answer("⏳ Silteme tekserilip, media júklenip atır...", reply_markup=cancel_keyboard())
+    status = await message.answer(tr(user_id, "platform_status"), reply_markup=cancel_keyboard(user_id))
     try:
         if not archive_chat_id:
             logger.error("Platform media request received but private archive channel is unavailable.")
@@ -503,16 +503,16 @@ async def handle_platform_link(message: Message, url: str):
                 archived_audio = await user_client.send_audio(archive_chat_id, str(audio_path), caption=None)
                 pending_audio_requests[archived_audio.id] = user_id
                 keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-                    InlineKeyboardButton(text="🎵 Awa, kerek", callback_data=f"audio_yes:{archived_audio.id}"),
-                    InlineKeyboardButton(text="❌ Kerek emes", callback_data=f"audio_no:{archived_audio.id}"),
+                    InlineKeyboardButton(text=tr(user_id, "audio_yes"), callback_data=f"audio_yes:{archived_audio.id}"),
+                    InlineKeyboardButton(text=tr(user_id, "audio_no"), callback_data=f"audio_no:{archived_audio.id}"),
                 ]])
-                await message.answer("🎵 Videodan audio kerekpe?", reply_markup=keyboard)
+                await message.answer(tr(user_id, "audio_prompt"), reply_markup=keyboard)
             else:
                 logger.info("Platform audio extraction unavailable: %s", audio_error.decode("utf-8", errors="replace")[-1000:])
         await status.delete()
     except asyncio.CancelledError:
         try:
-            await status.edit_text("❌ Júklew biykar etildi.", reply_markup=None)
+            await status.edit_text(tr(user_id, "cancelled"), reply_markup=None)
         except Exception:
             pass
     except Exception:
@@ -534,7 +534,7 @@ async def link_handler(message: Message):
     user_id = message.from_user.id
     running_task = active_downloads.get(user_id)
     if running_task and not running_task.done():
-        await message.answer("⏳ Aldıńǵı fayl ele júklenip atır. Tamam bolǵannan keyin jańa silteme jiberiń.")
+        await message.answer(tr(user_id, "wait"))
         return
 
     platform_match = PLATFORM_URL_RE.search(message.text or "")
@@ -557,12 +557,12 @@ async def link_handler(message: Message):
     source_chat_id, source_message_id = parsed
     current_task = asyncio.current_task()
     active_downloads[user_id] = current_task
-    status = await message.answer("⏳ Jazba tekserilip atır...", reply_markup=cancel_keyboard())
+    status = await message.answer(tr(user_id, "checking"), reply_markup=cancel_keyboard(user_id))
 
     try:
         source_message = await user_client.get_messages(source_chat_id, source_message_id)
         if not source_message or not source_message.media:
-            await status.edit_text("Bul siltemede júklewge bolatuǵın media tabılmadı.", reply_markup=None)
+            await status.edit_text(tr(user_id, "no_media"), reply_markup=None)
             return
 
         with tempfile.TemporaryDirectory(prefix="skachatqr_") as temp_dir:
@@ -689,7 +689,7 @@ async def link_handler(message: Message):
                             callback_data=f"audio_no:{archived_audio.id}",
                         ),
                     ]])
-                    await message.answer("🎵 Videodan audio kerekpe?", reply_markup=audio_keyboard)
+                    await message.answer(tr(user_id, "audio_prompt"), reply_markup=audio_keyboard)
                 else:
                     logger.info(
                         "Audio extraction unavailable for request %s: %s",
