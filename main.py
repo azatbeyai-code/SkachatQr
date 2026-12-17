@@ -431,7 +431,7 @@ async def handle_platform_link(message: Message, url: str):
                 found_auth_cookies = {
                     line.split("\t")[5]
                     for line in youtube_cookie_lines
-                    if len(line.split("\\t")) >= 7
+                    if len(line.split("\t")) >= 7
                 } & auth_cookie_names
                 logger.info(
                     "YouTube cookie file decoded: %d bytes, %d YouTube entries, auth-cookie flags: %s",
