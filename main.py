@@ -214,11 +214,12 @@ async def start_handler(message: Message):
         f"Assalawma aleykum, {display_name}! 👋\n\n"
         "🤖 Bot xızmetleri:\n"
         "📥 Instagram — Reels hám ashıq postlar\n"
-        "🎵 TikTok — videolarды júklew\n"
+        "🎵 TikTok — videolardı júklew\n"
         "▶️ YouTube — video hám audio júklew\n"
         "✈️ Telegram — kanal jazbalarınan media alıw\n"
         "🎧 Videodan MP3 ajıratıp alıw\n\n"
         "Siltemeni jiberiń — platformanı ózim anıqlayman."
+        + ("\\n\\n📢 @SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else "")
     )
 
 
