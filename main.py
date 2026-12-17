@@ -351,47 +351,61 @@ async def link_handler(message: Message):
                     )
                 else:
                     logger.info("Video watermark is DISABLED; sending original for request %s.", request_id)
-                    # Keep the downloaded original untouched: no FFmpeg re-encoding.
                     upload_path = media_path
-                archived = await user_client.send_video(
-                    archive_chat_id,
-                    str(upload_path),
-                    caption=archive_caption,
+            else:
+                upload_path = media_path
+
+            # Keep the archive uniform: every item is stored as a document/file.
+            archived = await user_client.send_document(
+                archive_chat_id,
+                str(upload_path),
+                caption=archive_caption,
+                progress=archive_progress,
+            )
+
+            # Deliver to the requester in its natural Telegram media type.
+            await update_progress(status, progress_label, 97, 100)
+            if video_media:
+                await bot.send_video(
+                    chat_id=message.chat.id,
+                    video=upload_path.open("rb"),
+                    caption=user_caption,
                     width=video_width,
                     height=video_height,
                     duration=video_duration,
                     supports_streaming=True,
-                    progress=archive_progress,
                 )
             elif source_message.photo:
-                archived = await user_client.send_photo(
-                    archive_chat_id, str(media_path), caption=archive_caption, progress=archive_progress
+                await bot.send_photo(
+                    chat_id=message.chat.id,
+                    photo=upload_path.open("rb"),
+                    caption=user_caption,
                 )
             elif source_message.audio:
-                archived = await user_client.send_audio(
-                    archive_chat_id, str(media_path), caption=archive_caption, progress=archive_progress
+                await bot.send_audio(
+                    chat_id=message.chat.id,
+                    audio=upload_path.open("rb"),
+                    caption=user_caption,
                 )
             elif source_message.animation:
-                archived = await user_client.send_animation(
-                    archive_chat_id, str(media_path), caption=archive_caption, progress=archive_progress
+                await bot.send_animation(
+                    chat_id=message.chat.id,
+                    animation=upload_path.open("rb"),
+                    caption=user_caption,
                 )
             elif source_message.voice:
-                archived = await user_client.send_voice(
-                    archive_chat_id, str(media_path), caption=archive_caption, progress=archive_progress
+                await bot.send_voice(
+                    chat_id=message.chat.id,
+                    voice=upload_path.open("rb"),
+                    caption=user_caption,
                 )
             else:
-                archived = await user_client.send_document(
-                    archive_chat_id, str(media_path), caption=archive_caption, progress=archive_progress
+                await bot.send_document(
+                    chat_id=message.chat.id,
+                    document=upload_path.open("rb"),
+                    caption=user_caption,
                 )
 
-            await update_progress(status, progress_label, 97, 100)
-            # The bot copies the archived post; the personal account never messages users.
-            await bot.copy_message(
-                chat_id=message.chat.id,
-                from_chat_id=archive_chat_id,
-                message_id=archived.id,
-                caption=user_caption,
-            )
             await update_progress(status, progress_label, 100, 100)
         await status.delete()
 
