@@ -11,7 +11,7 @@ from aiogram.enums import ChatAction
 from aiogram.filters import CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dotenv import load_dotenv
-from pyrogram import Client, raw
+from pyrogram import Client, raw, utils
 from pyrogram.errors import MessageEmpty, MessageIdInvalid, PeerIdInvalid
 
 load_dotenv()
@@ -81,7 +81,12 @@ async def resolve_archive_channel():
         )
         already_joined_chat = getattr(invite, "chat", None)
         if already_joined_chat:
-            return already_joined_chat.id
+            # CheckChatInvite returns a raw MTProto channel with its bare ID.
+            # Bot API requires the marked -100... channel ID instead.
+            channel_id = utils.get_peer_id(
+                raw.types.PeerChannel(channel_id=already_joined_chat.id)
+            )
+            return channel_id
         chat = await user_client.join_chat(value)
         return chat.id
 
