@@ -99,7 +99,7 @@ async def resolve_archive_channel():
 
 
 async def add_video_watermark(source: Path, output: Path, status: Message, duration: int = 0) -> Path:
-    """Burn the bot logo into video and report real FFmpeg processing progress."""
+    """Burn the bot logo into video without exposing watermark progress to users."""
     logo_b64 = Path(__file__).parent / "assets" / "skachatqr_logo.png.b64"
     if not logo_b64.is_file():
         raise FileNotFoundError(f"Watermark logo asset missing: {logo_b64}")
@@ -120,30 +120,19 @@ async def add_video_watermark(source: Path, output: Path, status: Message, durat
         "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", str(output),
     ]
     try:
-        await update_progress(status, "🎬 Videoǵa logo qoyılıp atır", 0, max(duration, 1))
+        await status.edit_text("⏳ Fayl tayarlanıp atır...", reply_markup=cancel_keyboard())
         process = await asyncio.create_subprocess_exec(
             *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
         )
-        last_percent = -1
         output_lines = []
         async for raw_line in process.stdout:
             line = raw_line.decode("utf-8", errors="replace").strip()
-            if line.startswith("out_time_ms=") and duration > 0:
-                try:
-                    elapsed = int(line.split("=", 1)[1]) / 1_000_000
-                    percent = min(99, int(elapsed * 100 / duration))
-                    if percent >= last_percent + 2:
-                        last_percent = percent
-                        await update_progress(status, "🎬 Videoǵa logo qoyılıp atır", percent, 100)
-                except ValueError:
-                    pass
             elif line and not line.startswith(("frame=", "fps=", "bitrate=", "total_size=", "out_time=", "dup_frames=", "drop_frames=", "speed=", "progress=")):
                 output_lines.append(line)
                 output_lines = output_lines[-20:]
         return_code = await process.wait()
         if return_code:
             raise RuntimeError("FFmpeg watermark processing failed: " + "\n".join(output_lines)[-2500:])
-        await update_progress(status, "🎬 Video tayar bolıp atır", 100, 100)
     except asyncio.CancelledError:
         if "process" in locals() and process.returncode is None:
             process.kill()
