@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import logging
+import json
 import os
 import re
 import subprocess
@@ -12,7 +13,7 @@ import imageio_ffmpeg
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.enums import ChatAction
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dotenv import load_dotenv
 from pyrogram import Client, raw, utils
@@ -25,6 +26,25 @@ API_ID = int(os.getenv("API_ID", "0"))
 API_HASH = os.getenv("API_HASH", "").strip()
 SESSION_STRING = os.getenv("SESSION_STRING", "").strip()
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0") or 0)
+SETTINGS_PATH = Path(__file__).parent / "settings.json"
+
+
+def load_watermark_setting() -> bool:
+    try:
+        data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+        return bool(data.get("watermark_enabled", True))
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return True
+
+
+watermark_enabled = load_watermark_setting()
+
+
+def save_watermark_setting(enabled: bool) -> None:
+    SETTINGS_PATH.write_text(
+        json.dumps({"watermark_enabled": enabled}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
 # A numeric channel ID can override this private invite link in FadeHost.
 ARCHIVE_CHANNEL = os.getenv("ARCHIVE_CHANNEL_ID", "").strip() or "https://t.me/+Sk9qJ5FMT6kwMTNi"
 
@@ -185,6 +205,52 @@ async def start_handler(message: Message):
     )
 
 
+def admin_keyboard() -> InlineKeyboardMarkup:
+    state = "ASHIQ ✅" if watermark_enabled else "JAWIQ ⛔"
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=f"Logo basıw: {state}", callback_data="admin_toggle_watermark")
+    ]])
+
+
+@dp.message(Command("admin"))
+async def admin_handler(message: Message):
+    if not message.from_user or message.from_user.id != ADMIN_ID or not ADMIN_ID:
+        return
+    state = "ASHIQ ✅" if watermark_enabled else "JAWIQ ⛔"
+    await message.answer(
+        "⚙️ Admin basqarıw bólimi\\n\\n"
+        f"Videoǵa logo basıw: {state}\\n"
+        "JAWIQ bolsa video original sapasında, qayta kodlanbay jiberiledi.\\n"
+        "ASHIQ bolsa logotip qoyıladı; qayta kodlaw sapada azǵana ózgeris keltiriwi múmkin.",
+        reply_markup=admin_keyboard(),
+    )
+
+
+@dp.callback_query(F.data == "admin_toggle_watermark")
+async def admin_toggle_watermark_handler(callback: CallbackQuery):
+    global watermark_enabled
+    if not ADMIN_ID or callback.from_user.id != ADMIN_ID:
+        await callback.answer("Bul bólim tek admin ushın.", show_alert=True)
+        return
+    watermark_enabled = not watermark_enabled
+    try:
+        save_watermark_setting(watermark_enabled)
+    except OSError:
+        watermark_enabled = not watermark_enabled
+        logger.exception("Could not save watermark setting.")
+        await callback.answer("Sazlamanı saqlawda qátelik.", show_alert=True)
+        return
+    state = "ASHIQ ✅" if watermark_enabled else "JAWIQ ⛔"
+    await callback.message.edit_text(
+        "⚙️ Admin basqarıw bólimi\\n\\n"
+        f"Videoǵa logo basıw: {state}\\n"
+        "JAWIQ bolsa video original sapasında, qayta kodlanbay jiberiledi.\\n"
+        "ASHIQ bolsa logotip qoyıladı; qayta kodlaw sapada azǵana ózgeris keltiriwi múmkin.",
+        reply_markup=admin_keyboard(),
+    )
+    await callback.answer("Sazlama saqlandı.")
+
+
 @dp.callback_query(F.data == "cancel_download")
 async def cancel_download_handler(callback: CallbackQuery):
     user_id = callback.from_user.id
@@ -264,10 +330,14 @@ async def link_handler(message: Message):
             caption = "@SkachatQr_bot — tez hám qolay media júklew!"
             if source_message.video:
                 video = source_message.video
-                # Watermarking requires video re-encoding. Use high-quality H.264
-                # (CRF 15 / slow) and copy the original audio stream without re-encoding.
-                watermarked_path = Path(temp_dir) / "watermarked_video.mp4"
-                upload_path = await add_video_watermark(media_path, watermarked_path, status, video.duration or 0)
+                if watermark_enabled:
+                    watermarked_path = Path(temp_dir) / "watermarked_video.mp4"
+                    upload_path = await add_video_watermark(
+                        media_path, watermarked_path, status, video.duration or 0
+                    )
+                else:
+                    # Keep the downloaded original untouched: no FFmpeg re-encoding.
+                    upload_path = media_path
                 archived = await user_client.send_video(
                     archive_chat_id,
                     str(upload_path),
