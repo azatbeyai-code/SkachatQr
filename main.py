@@ -115,7 +115,7 @@ async def add_video_watermark(source: Path, output: Path, status: Message, durat
         ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-noautorotate",
         "-i", str(source), "-i", str(logo_path), "-filter_complex", vf,
         "-map", "[v]", "-map", "0:a?", "-map_metadata", "0",
-        "-c:v", "libx264", "-preset", "slow", "-crf", "15",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "12",
         "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "copy",
         "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", str(output),
     ]
