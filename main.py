@@ -7,7 +7,8 @@ import traceback
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F
-from aiogram.exceptions import TelegramEntityTooLarge
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import TelegramAPIServer
 from aiogram.filters import CommandStart
 from aiogram.enums import ChatAction
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
@@ -33,7 +34,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger("skachatqr")
 
-bot = Bot(token=BOT_TOKEN)
+local_api = TelegramAPIServer.from_base("http://127.0.0.1:8081", is_local=True)
+bot = Bot(token=BOT_TOKEN, session=AiohttpSession(api=local_api))
 dp = Dispatcher()
 user_client = None
 active_downloads: dict[int, asyncio.Task] = {}
@@ -47,14 +49,12 @@ def cancel_keyboard() -> InlineKeyboardMarkup:
     )
 
 
-# Hosted Telegram Bot API upload cap; larger files use the linked MTProto account.
-BOT_UPLOAD_LIMIT = 48 * 1024 * 1024
-# Conservative MTProto upload ceiling for regular Telegram accounts.
-MTPROTO_UPLOAD_LIMIT = 2 * 1024 * 1024 * 1024
+# Telegram Local Bot API server upload ceiling (2,000 MB).
+BOT_UPLOAD_LIMIT = 2_000_000_000
 
 
 class FileTooLargeError(Exception):
-    """The file exceeds the supported upload size."""
+    """The file exceeds the Local Bot API upload size."""
 
 
 def progress_bar(percent: float, width: int = 12) -> str:
@@ -118,39 +118,6 @@ def parse_post_link(text: str):
         chat_id = username
 
     return chat_id, int(message_id)
-
-
-async def send_large_file_via_user_account(
-    recipient_id: int,
-    recipient_username: str | None,
-    file_path: Path,
-    is_video: bool,
-    progress_callback,
-    video_width: int | None = None,
-    video_height: int | None = None,
-    video_duration: int | None = None,
-):
-    """Send files above the hosted Bot API limit through the linked MTProto account."""
-    recipient = f"@{recipient_username}" if recipient_username else recipient_id
-
-    if is_video:
-        return await user_client.send_video(
-            chat_id=recipient,
-            video=str(file_path),
-            caption="✅ Tayın!",
-            width=video_width,
-            height=video_height,
-            duration=video_duration,
-            supports_streaming=True,
-            progress=progress_callback,
-        )
-
-    return await user_client.send_document(
-        chat_id=recipient,
-        document=str(file_path),
-        caption="✅ Tayın!",
-        progress=progress_callback,
-    )
 
 
 @dp.message(CommandStart())
@@ -227,54 +194,10 @@ async def link_handler(message: Message):
                 and (source_message.document.mime_type or "").startswith("video/")
             )
 
-            if file_size > MTPROTO_UPLOAD_LIMIT:
-                raise FileTooLargeError(
-                    "Fayl 2 GB-dan úlken. Telegram akkauntınıń júklew sheginen asıp ketti."
-                )
-
             if file_size > BOT_UPLOAD_LIMIT:
-                # The linked personal account must resolve the recipient as a Telegram peer.
-                # A public username is the reliable way to address a user who has only
-                # interacted with the bot and is not in the account's contacts.
-                recipient_username = (message.from_user.username or "").strip()
-                if not recipient_username:
-                    await status.edit_text(
-                        "⚠️ Fayl 48 MB-dan úlken. Sizge jeke Telegram akkauntı arqalı "
-                        "tuwrı jiberiw ushın Telegram profilıńızǵa username (@username) "
-                        "ornatıń, keyin siltemeni qayta jiberiń."
-                    )
-                    return
-
-                await update_progress(status, "📤 Fayl jiberilip atır", 0, file_size)
-                action = ChatAction.UPLOAD_VIDEO if is_video else ChatAction.UPLOAD_DOCUMENT
-                action_task = asyncio.create_task(keep_chat_action(message.chat.id, action))
-                last_upload_update = 0
-
-                async def large_upload_progress(current, total, *_):
-                    nonlocal last_upload_update
-                    percent = int(current * 100 / total) if total else 0
-                    if percent >= last_upload_update + 2 or current >= total:
-                        last_upload_update = percent
-                        await update_progress(status, "📤 Fayl jiberilip atır", current, total)
-
-                try:
-                    await send_large_file_via_user_account(
-                        recipient_id=message.from_user.id,
-                        recipient_username=recipient_username,
-                        file_path=media_path,
-                        is_video=is_native_video,
-                        progress_callback=large_upload_progress,
-                        video_width=video_width,
-                        video_height=video_height,
-                        video_duration=video_duration,
-                    )
-                finally:
-                    action_task.cancel()
-                    await asyncio.gather(action_task, return_exceptions=True)
-                await status.edit_text(
-                    "✅ Fayl jiberildi! Ol sizge baylanǵan Telegram akkauntı arqalı jetkizildi."
+                raise FileTooLargeError(
+                    "Fayl 2,000 MB sheginen úlken. Telegram Local Bot API bul ólshemnen úlken fayldı qabıl etpeydi."
                 )
-                return
 
             last_upload_update = 0
 
@@ -308,25 +231,6 @@ async def link_handler(message: Message):
                     await message.answer_voice(upload, caption="✅ Tayın!")
                 else:
                     await message.answer_document(upload, caption="✅ Tayın!")
-            except TelegramEntityTooLarge:
-                # Rare boundary case: retry through MTProto while the temp file still exists.
-                await status.edit_text(
-                    "📤 Telegram Bot API fayldı qabıl etpedi. Original fayldı basqa kanal arqalı jiberip atırman..."
-                )
-                await send_large_file_via_user_account(
-                    recipient_id=message.from_user.id,
-                    recipient_username=message.from_user.username,
-                    file_path=media_path,
-                    is_video=is_native_video,
-                    progress_callback=bot_upload_progress,
-                    video_width=video_width,
-                    video_height=video_height,
-                    video_duration=video_duration,
-                )
-                await status.edit_text(
-                    "✅ Fayl jiberildi! Ol sizge baylanǵan Telegram akkauntı arqalı jetkizildi."
-                )
-                return
             finally:
                 action_task.cancel()
                 await asyncio.gather(action_task, return_exceptions=True)
@@ -344,7 +248,7 @@ async def link_handler(message: Message):
         await status.edit_text("Bul jazba tabılmadı yamasa óshirip taslanǵan.", reply_markup=None)
     except PeerIdInvalid:
         await status.edit_text(
-            "⚠️ Fayldı sizge jiberiw ushın Telegram akkauntıńızdıń username-i kerek. Telegram sazlawlarında username ornatıp, qayta urınıń.",
+            "Bul Telegram kanalǵa kiriw múmkin emes. Siltemeni tekseriń yamasa kanalǵa kiriw huqıqı bar akkaunt penen qayta urınıń.",
             reply_markup=None,
         )
     except Exception:
