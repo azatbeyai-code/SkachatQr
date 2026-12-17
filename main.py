@@ -132,10 +132,6 @@ def language_keyboard():
         [InlineKeyboardButton(text="Русский", callback_data="language:ru")],
     ])
 
-def super_download_keyboard(user_id: int) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text=tr(user_id, "super_download"), callback_data="super_download")
-    ]])
 async def save_user_language(user_id, language):
     user_languages[str(user_id)] = language
     temp = LANGUAGES_PATH.with_suffix(".json.tmp")
@@ -181,7 +177,6 @@ user_client = None
 archive_chat_id = None
 active_downloads: dict[int, asyncio.Task] = {}
 pending_audio_requests: dict[int, int] = {}  # archive audio message ID -> requesting user ID
-super_download_users: set[int] = set()  # users who selected the separate Super Download service
 PLATFORM_URL_RE = re.compile(r"https?://(?:www\.)?(?:youtube\.com|youtu\.be|m\.youtube\.com|instagram\.com|tiktok\.com|vm\.tiktok\.com|vt\.tiktok\.com)/[^\s]+", re.IGNORECASE)
 
 
@@ -357,8 +352,7 @@ async def start_handler(message: Message):
     display_name = message.from_user.full_name if message.from_user else "dos"
     await message.answer(
         tr(user_id, "welcome").format(name=display_name)
-        + ("\n\n📢 " + tr(user_id, "promo") if watermark_enabled else ""),
-        reply_markup=super_download_keyboard(user_id),
+        + ("\n\n📢 " + tr(user_id, "promo") if watermark_enabled else "")
     )
 
 
@@ -384,8 +378,7 @@ async def language_callback_handler(callback: CallbackQuery):
         await callback.message.edit_text(tr(callback.from_user.id, "language_saved"))
         await callback.message.answer(
             tr(callback.from_user.id, "welcome").format(name=callback.from_user.full_name)
-            + ("\n\n📢 " + tr(callback.from_user.id, "promo") if watermark_enabled else ""),
-            reply_markup=super_download_keyboard(callback.from_user.id),
+            + ("\n\n📢 " + tr(callback.from_user.id, "promo") if watermark_enabled else "")
         )
     await callback.answer()
 
@@ -523,7 +516,8 @@ async def handle_platform_link(message: Message, url: str):
             options = {
                 "outtmpl": os.path.join(temp_dir, "%(id)s.%(ext)s"),
                 "format": "bestvideo*+bestaudio/best",
-                "merge_output_format": "mp4",
+                # Download the best available streams; FFmpeg may remux them,
+                # but no re-encoding or forced MP4 conversion is performed.
                 "noplaylist": True,
                 "quiet": True,
                 "no_warnings": True,
@@ -607,20 +601,11 @@ async def handle_platform_link(message: Message, url: str):
             active_downloads.pop(user_id, None)
 
 
-@dp.callback_query(F.data == "super_download")
-async def super_download_menu_handler(callback: CallbackQuery):
-    super_download_users.add(callback.from_user.id)
-    if callback.message:
-        await callback.message.answer(tr(callback.from_user.id, "super_prompt"))
-    await callback.answer()
-
-
 async def handle_super_download_link(message: Message, url: str):
     """Use yt-dlp's supported extractors and generic extractor for non-platform URLs."""
     user_id = message.from_user.id
     task = asyncio.current_task()
     active_downloads[user_id] = task
-    super_download_users.discard(user_id)
     status = await message.answer(
         tr(user_id, "super_start"),
         reply_markup=cancel_keyboard(user_id),
@@ -670,14 +655,28 @@ async def handle_super_download_link(message: Message, url: str):
 
             await update_progress(status, "super_progress", 2, 100)
             info = await asyncio.to_thread(download)
-            files = [
-                Path(p) for p in glob.glob(os.path.join(temp_dir, "*"))
-                if os.path.isfile(p)
-                and not p.endswith((".part", ".ytdl", ".json", ".jpg", ".webp", ".png"))
+            output_candidates = [
+                info.get("filepath"),
+                info.get("_filename"),
+                *[
+                    item.get("filepath")
+                    for item in (info.get("requested_downloads") or [])
+                    if isinstance(item, dict)
+                ],
             ]
-            if not files:
-                raise RuntimeError("Universal extractor did not produce a downloadable file.")
-            media_path = max(files, key=lambda p: p.stat().st_size)
+            media_path = next(
+                (Path(p) for p in output_candidates if p and os.path.isfile(p)),
+                None,
+            )
+            if media_path is None:
+                files = [
+                    Path(p) for p in glob.glob(os.path.join(temp_dir, "*"))
+                    if os.path.isfile(p)
+                    and not p.endswith((".part", ".ytdl", ".json", ".jpg", ".webp", ".png"))
+                ]
+                if not files:
+                    raise RuntimeError("Universal extractor did not produce a downloadable file.")
+                media_path = max(files, key=lambda p: p.stat().st_size)
             extension = media_path.suffix.lower()
             video_extensions = {".mp4", ".mkv", ".mov", ".webm", ".m4v", ".avi", ".flv", ".mpeg", ".mpg"}
             audio_extensions = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".opus", ".wma"}
@@ -747,7 +746,6 @@ async def handle_super_download_link(message: Message, url: str):
             logger.debug("Could not remove failed Super Download progress message.", exc_info=True)
         await report_error_to_archive("Super Download", message, error)
     finally:
-        super_download_users.discard(user_id)
         if active_downloads.get(user_id) is task:
             active_downloads.pop(user_id, None)
 
@@ -762,19 +760,13 @@ async def link_handler(message: Message):
 
     platform_match = PLATFORM_URL_RE.search(message.text or "")
     if platform_match:
-        super_download_users.discard(user_id)
         await handle_platform_link(message, platform_match.group(0).rstrip(".,)"))
         return
 
     parsed = parse_post_link(message.text)
-    if parsed:
-        super_download_users.discard(user_id)
     if not parsed:
-        if user_id in super_download_users:
-            url_match = re.search(r"https?://[^\s]+", message.text or "", re.IGNORECASE)
-            if not url_match:
-                await message.answer(tr(user_id, "super_invalid"))
-                return
+        url_match = re.search(r"https?://[^\s]+", message.text or "", re.IGNORECASE)
+        if url_match:
             await handle_super_download_link(message, url_match.group(0).rstrip(".,);]"))
             return
         await message.answer(tr(user_id, "bad_link"))
