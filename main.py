@@ -11,7 +11,7 @@ from aiogram.enums import ChatAction
 from aiogram.filters import CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dotenv import load_dotenv
-from pyrogram import Client
+from pyrogram import Client, raw
 from pyrogram.errors import MessageEmpty, MessageIdInvalid, PeerIdInvalid
 
 load_dotenv()
@@ -70,12 +70,19 @@ async def resolve_archive_channel():
         return int(value)
 
     if "t.me/+" in value or "joinchat/" in value:
-        invite = await user_client.check_chat_invite(value)
+        # Pyrogram/Pyrofork exposes CheckChatInvite through its raw API;
+        # Client.check_chat_invite() does not exist.
+        match = re.search(r"(?:t\.me/\+|t\.me/joinchat/)([A-Za-z0-9_-]+)", value)
+        if not match:
+            raise ValueError("Arxiv kanal invite siltemesi durıs emes.")
+        invite_hash = match.group(1)
+        invite = await user_client.invoke(
+            raw.functions.messages.CheckChatInvite(hash=invite_hash)
+        )
         already_joined_chat = getattr(invite, "chat", None)
         if already_joined_chat:
-            chat = already_joined_chat
-        else:
-            chat = await user_client.join_chat(value)
+            return already_joined_chat.id
+        chat = await user_client.join_chat(value)
         return chat.id
 
     chat = await user_client.get_chat(value)
