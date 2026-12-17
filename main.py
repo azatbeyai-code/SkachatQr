@@ -411,7 +411,9 @@ async def link_handler(message: Message):
                 chat_id=message.chat.id,
                 from_chat_id=archive_chat_id,
                 message_id=archived.id,
-                caption=user_caption if watermark_enabled else "",
+                # Telegram may treat an empty caption as "keep original"; use an invisible
+                # character to suppress the archive-only order ID without showing text.
+                caption=user_caption if watermark_enabled else "\u2063",
             )
 
             await update_progress(status, progress_label, 100, 100)
