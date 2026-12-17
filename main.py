@@ -127,7 +127,7 @@ async def add_video_watermark(source: Path, output: Path, status: Message, durat
         output_lines = []
         async for raw_line in process.stdout:
             line = raw_line.decode("utf-8", errors="replace").strip()
-            elif line and not line.startswith(("frame=", "fps=", "bitrate=", "total_size=", "out_time=", "dup_frames=", "drop_frames=", "speed=", "progress=")):
+            if line and not line.startswith(("frame=", "fps=", "bitrate=", "total_size=", "out_time=", "dup_frames=", "drop_frames=", "speed=", "progress=")):
                 output_lines.append(line)
                 output_lines = output_lines[-20:]
         return_code = await process.wait()
