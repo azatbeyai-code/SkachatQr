@@ -1,10 +1,14 @@
 import asyncio
+import base64
 import logging
 import os
 import re
+import subprocess
 import tempfile
 import traceback
 from pathlib import Path
+
+import imageio_ffmpeg
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.enums import ChatAction
@@ -92,6 +96,44 @@ async def resolve_archive_channel():
 
     chat = await user_client.get_chat(value)
     return chat.id
+
+
+async def add_video_watermark(source: Path, output: Path) -> Path:
+    """Burn the compact transparent bot logo into video with high-quality H.264."""
+    logo_b64 = Path(__file__).parent / "assets" / "skachatqr_logo.png.b64"
+    if not logo_b64.is_file():
+        raise FileNotFoundError(f"Watermark logo asset missing: {logo_b64}")
+    logo_path = output.with_name("skachatqr_watermark.png")
+    logo_path.write_bytes(base64.b64decode(logo_b64.read_text(encoding="ascii").strip()))
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    # Keep the stored frame orientation and metadata. Only the video stream is
+    # re-encoded; audio is stream-copied whenever the MP4 container supports it.
+    vf = (
+        "[1:v]scale=w='min( iw*0+220, main_w*0.10)':h=-1,"
+        "format=rgba,colorchannelmixer=aa=0.78[wm];"
+        "[0:v][wm]overlay=x=W-w-24:y=H-h-24:format=auto,format=yuv420p[v]"
+    )
+    cmd = [
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-noautorotate",
+        "-i", str(source), "-i", str(logo_path), "-filter_complex", vf,
+        "-map", "[v]", "-map", "0:a?", "-map_metadata", "0",
+        "-c:v", "libx264", "-preset", "slow", "-crf", "15",
+        "-profile:v", "high", "-pix_fmt", "yuv420p", "-c:a", "copy",
+        "-movflags", "+faststart", str(output),
+    ]
+    try:
+        await asyncio.to_thread(subprocess.run, cmd, check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as exc:
+        details = (exc.stderr or str(exc))[-2500:]
+        raise RuntimeError(f"FFmpeg watermark processing failed: {details}") from exc
+    finally:
+        try:
+            logo_path.unlink(missing_ok=True)
+        except Exception:
+            logger.warning("Could not remove temporary watermark logo.", exc_info=True)
+    if not output.is_file() or output.stat().st_size == 0:
+        raise RuntimeError("Watermarked video output was not created.")
+    return output
 
 
 LINK_RE = re.compile(
@@ -194,13 +236,15 @@ async def link_handler(message: Message):
 
             request_id = f"{message.chat.id}_{message.message_id}"
             caption = "@SkachatQr_bot — tez hám qolay media júklew!"
-            # Preserve the source video exactly: do not run FFmpeg, add overlays, or re-encode.
-            # Upload the downloaded original bytes directly to Telegram.
             if source_message.video:
                 video = source_message.video
+                # Watermarking requires video re-encoding. Use high-quality H.264
+                # (CRF 15 / slow) and copy the original audio stream without re-encoding.
+                watermarked_path = Path(temp_dir) / "watermarked_video.mp4"
+                upload_path = await add_video_watermark(media_path, watermarked_path)
                 archived = await user_client.send_video(
                     archive_chat_id,
-                    str(media_path),
+                    str(upload_path),
                     caption=caption,
                     width=video.width or 0,
                     height=video.height or 0,
