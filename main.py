@@ -537,10 +537,7 @@ async def link_handler(message: Message):
 
     parsed = parse_post_link(message.text)
     if not parsed:
-        await message.answer(
-            "Telegram jazbasınıń durıs siltemesin jiberiń.\n"
-            "Mısalı: https://t.me/channel/123"
-        )
+        await message.answer(tr(user_id, "bad_link"))
         return
 
     if not archive_chat_id:
