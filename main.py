@@ -368,7 +368,6 @@ async def link_handler(message: Message):
                     await update_progress(status, progress_label, overall, 100)
 
             request_id = f"{message.chat.id}_{message.message_id}"
-            archive_caption = f"Buyırtpa ID: {request_id}"
             # The admin switch controls both the video logo and the bot promo caption.
             user_caption = "@SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else ""
             if video_media:
@@ -390,7 +389,7 @@ async def link_handler(message: Message):
                 archived = await user_client.send_video(
                     archive_chat_id,
                     str(upload_path),
-                    caption=archive_caption,
+                    caption=None,
                     duration=video_duration,
                     width=video_width,
                     height=video_height,
@@ -401,7 +400,7 @@ async def link_handler(message: Message):
                 archived = await user_client.send_document(
                     archive_chat_id,
                     str(upload_path),
-                    caption=archive_caption,
+                    caption=None,
                     progress=archive_progress,
                 )
 
@@ -411,9 +410,9 @@ async def link_handler(message: Message):
                 chat_id=message.chat.id,
                 from_chat_id=archive_chat_id,
                 message_id=archived.id,
-                # Telegram may treat an empty caption as "keep original"; use an invisible
-                # character to suppress the archive-only order ID without showing text.
-                caption=user_caption if watermark_enabled else "\u2063",
+                # With promotion disabled, omit the caption entirely: no invisible
+                # spacer, order ID, or residual text under the media.
+                caption=user_caption if watermark_enabled else None,
             )
 
             await update_progress(status, progress_label, 100, 100)
