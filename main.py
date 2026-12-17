@@ -89,15 +89,30 @@ TEXTS["ru"].update({
 
 TEXTS["kaa"].update({
     "video":"📥 Video júklenip atır","file":"📥 Fayl júklenip atır",
-    "promo":"@SkachatQr_bot — tez hám qolay media júklew!"
+    "promo":"@SkachatQr_bot — tez hám qolay media júklew!",
+    "super_download":"🌐 Super Download",
+    "super_prompt":"🌐 Super Download tańlandı. Endi sayt yamasa fayl siltemesin jiberiń.",
+    "super_start":"🌐 Silteme analiz etilip, fayl júklenip atır...",
+    "super_invalid":"Durıs http:// yamasa https:// siltemesin jiberiń.",
+    "super_progress":"🌐 Fayl júklenip atır"
 })
 TEXTS["uz"].update({
     "video":"📥 Video yuklanmoqda","file":"📥 Fayl yuklanmoqda",
-    "promo":"@SkachatQr_bot — tez va qulay media yuklash!"
+    "promo":"@SkachatQr_bot — tez va qulay media yuklash!",
+    "super_download":"🌐 Super Download",
+    "super_prompt":"🌐 Super Download tanlandi. Endi sayt yoki fayl havolasini yuboring.",
+    "super_start":"🌐 Havola tahlil qilinmoqda va fayl yuklanmoqda...",
+    "super_invalid":"To‘g‘ri http:// yoki https:// havolasini yuboring.",
+    "super_progress":"🌐 Fayl yuklanmoqda"
 })
 TEXTS["ru"].update({
     "video":"📥 Загружается видео","file":"📥 Загружается файл",
-    "promo":"@SkachatQr_bot — быстрая и удобная загрузка медиа!"
+    "promo":"@SkachatQr_bot — быстрая и удобная загрузка медиа!",
+    "super_download":"🌐 Super Download",
+    "super_prompt":"🌐 Вы выбрали Super Download. Теперь отправьте ссылку на сайт или файл.",
+    "super_start":"🌐 Анализирую ссылку и загружаю файл...",
+    "super_invalid":"Отправьте корректную ссылку http:// или https://.",
+    "super_progress":"🌐 Загружается файл"
 })
 
 def load_user_languages():
@@ -116,6 +131,11 @@ def language_keyboard():
         [InlineKeyboardButton(text="O‘zbekcha", callback_data="language:uz")],
         [InlineKeyboardButton(text="Русский", callback_data="language:ru")],
     ])
+
+def super_download_keyboard(user_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=tr(user_id, "super_download"), callback_data="super_download")
+    ]])
 async def save_user_language(user_id, language):
     user_languages[str(user_id)] = language
     temp = LANGUAGES_PATH.with_suffix(".json.tmp")
@@ -161,6 +181,7 @@ user_client = None
 archive_chat_id = None
 active_downloads: dict[int, asyncio.Task] = {}
 pending_audio_requests: dict[int, int] = {}  # archive audio message ID -> requesting user ID
+super_download_users: set[int] = set()  # users who selected the separate Super Download service
 PLATFORM_URL_RE = re.compile(r"https?://(?:www\.)?(?:youtube\.com|youtu\.be|m\.youtube\.com|instagram\.com|tiktok\.com|vm\.tiktok\.com|vt\.tiktok\.com)/[^\s]+", re.IGNORECASE)
 
 
@@ -334,7 +355,11 @@ async def start_handler(message: Message):
         await message.answer(tr(user_id, "choose"), reply_markup=language_keyboard())
         return
     display_name = message.from_user.full_name if message.from_user else "dos"
-    await message.answer(tr(user_id, "welcome").format(name=display_name) + ("\n\n📢 " + tr(user_id, "promo") if watermark_enabled else ""))
+    await message.answer(
+        tr(user_id, "welcome").format(name=display_name)
+        + ("\n\n📢 " + tr(user_id, "promo") if watermark_enabled else ""),
+        reply_markup=super_download_keyboard(user_id),
+    )
 
 
 @dp.message(Command("language"))
@@ -357,7 +382,11 @@ async def language_callback_handler(callback: CallbackQuery):
         return
     if callback.message:
         await callback.message.edit_text(tr(callback.from_user.id, "language_saved"))
-        await callback.message.answer(tr(callback.from_user.id, "welcome").format(name=callback.from_user.full_name) + ("\n\n📢 " + tr(callback.from_user.id, "promo") if watermark_enabled else ""))
+        await callback.message.answer(
+            tr(callback.from_user.id, "welcome").format(name=callback.from_user.full_name)
+            + ("\n\n📢 " + tr(callback.from_user.id, "promo") if watermark_enabled else ""),
+            reply_markup=super_download_keyboard(callback.from_user.id),
+        )
     await callback.answer()
 
 
@@ -578,12 +607,165 @@ async def handle_platform_link(message: Message, url: str):
             active_downloads.pop(user_id, None)
 
 
+@dp.callback_query(F.data == "super_download")
+async def super_download_menu_handler(callback: CallbackQuery):
+    super_download_users.add(callback.from_user.id)
+    if callback.message:
+        await callback.message.answer(tr(callback.from_user.id, "super_prompt"))
+    await callback.answer()
+
+
+async def handle_super_download_link(message: Message, url: str):
+    """Use yt-dlp's supported extractors and generic extractor for non-platform URLs."""
+    user_id = message.from_user.id
+    task = asyncio.current_task()
+    active_downloads[user_id] = task
+    super_download_users.discard(user_id)
+    status = await message.answer(
+        tr(user_id, "super_start"),
+        reply_markup=cancel_keyboard(user_id),
+    )
+    try:
+        if not archive_chat_id:
+            logger.error("Super Download requested but private archive channel is unavailable.")
+            await status.delete()
+            return
+
+        with tempfile.TemporaryDirectory(prefix="skachatqr_super_") as temp_dir:
+            loop = asyncio.get_running_loop()
+            last_download_percent = {"value": -2}
+
+            def progress_hook(data):
+                if data.get("status") != "downloading":
+                    return
+                downloaded = data.get("downloaded_bytes") or 0
+                total = data.get("total_bytes") or data.get("total_bytes_estimate") or 0
+                if not total:
+                    return
+                percent = min(85, int(downloaded * 85 / total))
+                if percent >= last_download_percent["value"] + 2:
+                    last_download_percent["value"] = percent
+                    loop.call_soon_threadsafe(
+                        lambda p=percent: asyncio.create_task(
+                            update_progress(status, "super_progress", p, 100)
+                        )
+                    )
+
+            options = {
+                "outtmpl": os.path.join(temp_dir, "%(title).80s_%(id)s.%(ext)s"),
+                "format": "bestvideo*+bestaudio/best",
+                "merge_output_format": "mp4",
+                "noplaylist": True,
+                "quiet": True,
+                "no_warnings": True,
+                "retries": 2,
+                "fragment_retries": 2,
+                "socket_timeout": 30,
+                "progress_hooks": [progress_hook],
+            }
+
+            def download():
+                with yt_dlp.YoutubeDL(options) as ydl:
+                    return ydl.extract_info(url, download=True)
+
+            await update_progress(status, "super_progress", 2, 100)
+            info = await asyncio.to_thread(download)
+            files = [
+                Path(p) for p in glob.glob(os.path.join(temp_dir, "*"))
+                if os.path.isfile(p)
+                and not p.endswith((".part", ".ytdl", ".json", ".jpg", ".webp", ".png"))
+            ]
+            if not files:
+                raise RuntimeError("Universal extractor did not produce a downloadable file.")
+            media_path = max(files, key=lambda p: p.stat().st_size)
+            extension = media_path.suffix.lower()
+            video_extensions = {".mp4", ".mkv", ".mov", ".webm", ".m4v", ".avi", ".flv", ".mpeg", ".mpg"}
+            audio_extensions = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".opus", ".wma"}
+            is_video = info.get("vcodec") not in (None, "none") or extension in video_extensions
+            is_audio = not is_video and (
+                info.get("acodec") not in (None, "none") or extension in audio_extensions
+            )
+            promo = tr(user_id, "promo") if watermark_enabled else None
+            await update_progress(status, "super_progress", 85, 100)
+
+            last_archive_percent = {"value": -2}
+
+            async def archive_progress(current, total, *_):
+                percent = int(current * 12 / total) if total else 0
+                if percent >= last_archive_percent["value"] + 2 or current >= total:
+                    last_archive_percent["value"] = percent
+                    await update_progress(status, "super_progress", 85 + percent, 100)
+
+            if is_video:
+                archived = await user_client.send_video(
+                    archive_chat_id,
+                    str(media_path),
+                    caption=None,
+                    duration=int(round(info.get("duration") or 0)),
+                    width=int(info.get("width") or 0),
+                    height=int(info.get("height") or 0),
+                    supports_streaming=True,
+                    progress=archive_progress,
+                )
+            elif is_audio:
+                archived = await user_client.send_audio(
+                    archive_chat_id,
+                    str(media_path),
+                    caption=None,
+                    title=info.get("title"),
+                    duration=int(round(info.get("duration") or 0)),
+                    progress=archive_progress,
+                )
+            else:
+                archived = await user_client.send_document(
+                    archive_chat_id,
+                    str(media_path),
+                    caption=None,
+                    progress=archive_progress,
+                )
+
+            await update_progress(status, "super_progress", 97, 100)
+            await bot.copy_message(
+                chat_id=message.chat.id,
+                from_chat_id=archive_chat_id,
+                message_id=archived.id,
+                caption=promo,
+            )
+            await update_progress(status, "super_progress", 100, 100)
+        await status.delete()
+    except asyncio.CancelledError:
+        try:
+            await status.edit_text(tr(user_id, "cancelled"), reply_markup=None)
+        except Exception:
+            logger.debug("Could not update cancelled Super Download status.", exc_info=True)
+    except Exception:
+        error = traceback.format_exc()
+        logger.error("Super Download failed for %s:\\n%s", url, error)
+        try:
+            await status.delete()
+        except Exception:
+            logger.debug("Could not remove failed Super Download progress message.", exc_info=True)
+        await report_error_to_archive("Super Download", message, error)
+    finally:
+        super_download_users.discard(user_id)
+        if active_downloads.get(user_id) is task:
+            active_downloads.pop(user_id, None)
+
+
 @dp.message(F.text)
 async def link_handler(message: Message):
     user_id = message.from_user.id
     running_task = active_downloads.get(user_id)
     if running_task and not running_task.done():
         await message.answer(tr(user_id, "wait"))
+        return
+
+    if user_id in super_download_users:
+        url_match = re.search(r"https?://[^\\s]+", message.text or "", re.IGNORECASE)
+        if not url_match:
+            await message.answer(tr(user_id, "super_invalid"))
+            return
+        await handle_super_download_link(message, url_match.group(0).rstrip(".,);]"))
         return
 
     platform_match = PLATFORM_URL_RE.search(message.text or "")
