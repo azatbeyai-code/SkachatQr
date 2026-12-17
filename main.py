@@ -32,13 +32,7 @@ logger = logging.getLogger("skachatqr")
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
-user_client = Client(
-    "skachatqr_user",
-    api_id=API_ID,
-    api_hash=API_HASH,
-    session_string=SESSION_STRING,
-    in_memory=True,
-)
+user_client = None
 
 LINK_RE = re.compile(
     r"(?:https?://)?(?:www\.)?(?:t\.me|telegram\.me)/(?:s/)?"
@@ -133,12 +127,26 @@ async def link_handler(message: Message):
 
 
 async def main():
-    await user_client.start()
-    logger.info("Telegram user client is ready.")
+    global user_client
+
+    # Create Pyrogram client inside asyncio.run()'s active event loop.
+    # Creating it at module import time can bind dispatcher tasks to a
+    # different loop and cause "Future attached to a different loop".
+    user_client = Client(
+        "skachatqr_user",
+        api_id=API_ID,
+        api_hash=API_HASH,
+        session_string=SESSION_STRING,
+        in_memory=True,
+    )
+
     try:
+        await user_client.start()
+        logger.info("Telegram user client is ready.")
         await dp.start_polling(bot)
     finally:
-        await user_client.stop()
+        if user_client.is_connected:
+            await user_client.stop()
         await bot.session.close()
 
 
