@@ -398,55 +398,14 @@ async def handle_platform_link(message: Message, url: str):
                 "fragment_retries": 2,
                 "socket_timeout": 25,
             }
-            # Optional YouTube cookies are split across two FadeHost variables
-            # to stay below the environment-variable length limit.
-            cookies_part_1 = os.getenv("YOUTUBE_COOKIES_BASE64_1", "").strip()
-            cookies_part_2 = os.getenv("YOUTUBE_COOKIES_BASE64_2", "").strip()
-            legacy_cookies_b64 = os.getenv("YOUTUBE_COOKIES_BASE64", "").strip()
-            cookies_b64 = (
-                cookies_part_1 + cookies_part_2
-                if cookies_part_1 and cookies_part_2
-                else legacy_cookies_b64
-            )
-            is_youtube_url = bool(re.search(r"(?:youtube\.com|youtu\.be)", url, re.IGNORECASE))
-            logger.info(
-                "YouTube cookie env lengths: part1=%d, part2=%d, legacy=%d",
-                len(cookies_part_1), len(cookies_part_2), len(legacy_cookies_b64)
-            )
-            if bool(cookies_part_1) != bool(cookies_part_2):
-                raise RuntimeError("YouTube cookies: FadeHost'ta BASE64_1 hám BASE64_2 ekewi de bolıwı kerek.")
-            if cookies_b64:
-                cookie_bytes = base64.b64decode(cookies_b64, validate=True)
-                if cookie_bytes.startswith(b"\xef\xbb\xbf"):
-                    cookie_bytes = cookie_bytes[3:]
-                if not cookie_bytes.startswith(b"# Netscape HTTP Cookie File"):
-                    raise RuntimeError("YouTube cookies.txt Netscape formatında emes.")
-                cookie_lines = cookie_bytes.decode("utf-8", errors="replace").splitlines()
-                youtube_cookie_lines = [
-                    line for line in cookie_lines
-                    if line and not line.startswith("#")
-                    and ("youtube.com" in line.lower() or "youtu.be" in line.lower())
-                ]
-                auth_cookie_names = {"SAPISID", "__Secure-1PSID", "__Secure-3PSID"}
-                found_auth_cookies = {
-                    line.split("\t")[5]
-                    for line in youtube_cookie_lines
-                    if len(line.split("\t")) >= 7
-                } & auth_cookie_names
-                logger.info(
-                    "YouTube cookie file decoded: %d bytes, %d YouTube entries, auth-cookie flags: %s",
-                    len(cookie_bytes), len(youtube_cookie_lines),
-                    {name: name in found_auth_cookies for name in sorted(auth_cookie_names)}
-                )
-                if not youtube_cookie_lines:
-                    raise RuntimeError("Cookies faylında youtube.com cookies joq. Cookie-Editor'den youtube.com cookies eksport etiń.")
-                cookies_path = Path(temp_dir) / "youtube_cookies.txt"
-                cookies_path.write_bytes(cookie_bytes)
-                options["cookiefile"] = str(cookies_path)
-            elif is_youtube_url:
-                raise RuntimeError("YouTube cookies FadeHost'ta tabılmadı. YOUTUBE_COOKIES_BASE64_1 hám _2 env variables tekseriń.")
-            else:
-                logger.info("No YouTube cookies configured; proceeding for non-YouTube platform.")
+            # Cookies-free YouTube PO Token provider (bgutil script mode).
+            # The provider is prepared once at startup; yt-dlp invokes its Node script.
+            options["extractor_args"] = {
+                "youtube": {"player_client": ["mweb", "tv", "web_safari"]},
+                "youtubepot-bgutilscript": {
+                    "server_home": [str(Path(__file__).parent / "bgutil-ytdlp-pot-provider" / "server")]
+                },
+            }
             def download():
                 with yt_dlp.YoutubeDL(options) as ydl:
                     return ydl.extract_info(url, download=True)
@@ -734,8 +693,34 @@ async def keep_chat_action(chat_id: int, action: ChatAction):
         logger.debug("Chat action update stopped.", exc_info=True)
 
 
+def ensure_pot_provider() -> None:
+    """Install and compile the cookies-free bgutil PO Token script provider."""
+    repo_dir = Path(__file__).parent / "bgutil-ytdlp-pot-provider"
+    server_dir = repo_dir / "server"
+    built_entry = server_dir / "build" / "main.js"
+    if built_entry.is_file():
+        logger.info("bgutil PO Token script provider is already built.")
+        return
+    if not (repo_dir / ".git").exists():
+        subprocess.run(
+            ["git", "clone", "--depth", "1", "--branch", "2.0.2",
+             "https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git", str(repo_dir)],
+            check=True, timeout=240,
+        )
+    subprocess.run(["npm", "ci"], cwd=server_dir, check=True, timeout=600)
+    subprocess.run(["npx", "tsc"], cwd=server_dir, check=True, timeout=240)
+    if not built_entry.is_file():
+        raise RuntimeError("bgutil PO Token provider build/main.js tabılmadı.")
+    logger.info("bgutil PO Token script provider installed and compiled.")
+
+
 async def main():
     global user_client, archive_chat_id
+
+    try:
+        await asyncio.to_thread(ensure_pot_provider)
+    except Exception:
+        logger.exception("Cookies-free YouTube PO Token provider could not be prepared; YouTube downloads may fail.")
 
     user_client = Client(
         "skachatqr_user",
