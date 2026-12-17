@@ -46,8 +46,8 @@ class FileTooLargeError(Exception):
 
 
 LINK_RE = re.compile(
-    r"(?:https?://)?(?:www\\.)?(?:t\\.me|telegram\\.me)/(?:s/)?"
-    r"(?:(?:c/)(\\d+)|(\\w+))/(\\d+)",
+    r"(?:https?://)?(?:www\.)?(?:t\.me|telegram\.me)/(?:s/)?"
+    r"(?:(?:c/)(\d+)|(\w+))/(\d+)",
     re.IGNORECASE,
 )
 
@@ -66,6 +66,25 @@ def parse_post_link(text: str):
     return chat_id, int(message_id)
 
 
+async def probe_duration(video_path: Path) -> float:
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return 0.0
+    process = await asyncio.create_subprocess_exec(
+        ffprobe, "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1", str(video_path),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    stdout, _ = await process.communicate()
+    if process.returncode != 0:
+        return 0.0
+    try:
+        return float(stdout.decode().strip())
+    except (TypeError, ValueError):
+        return 0.0
+
+
 async def compress_video(input_path: Path, output_path: Path, duration: float):
     """Re-encode an oversized video to fit safely under the Bot API upload cap."""
     ffmpeg = shutil.which("ffmpeg")
@@ -74,6 +93,8 @@ async def compress_video(input_path: Path, output_path: Path, duration: float):
             "Video 48 MB-dan úlken, al serverde FFmpeg tabılmadı."
         )
 
+    if not duration or duration <= 0:
+        duration = await probe_duration(input_path)
     if not duration or duration <= 0:
         raise FileTooLargeError("Video uzınlıǵın anıqlaw múmkin bolmadı.")
 
@@ -117,7 +138,7 @@ async def compress_video(input_path: Path, output_path: Path, duration: float):
 @dp.message(CommandStart())
 async def start_handler(message: Message):
     await message.answer(
-        "Sálem! 👋\\n"
+        "Sálem! 👋\n"
         "Telegram jazbasınıń siltemesin jiberiń — media faylın alıp beremen."
     )
 
@@ -127,7 +148,7 @@ async def link_handler(message: Message):
     parsed = parse_post_link(message.text)
     if not parsed:
         await message.answer(
-            "Telegram jazbasınıń durıs siltemesin jiberiń.\\n"
+            "Telegram jazbasınıń durıs siltemesin jiberiń.\n"
             "Mısalı: https://t.me/channel/123"
         )
         return
@@ -163,7 +184,9 @@ async def link_handler(message: Message):
 
                 duration = float(video.duration or 0) if video else 0
                 compressed_path = Path(temp_dir) / f"compressed_{media_path.stem}.mp4"
-                await status.edit_text("🎞 Video ólshemi úlken. Sapasın múmkin bolǵanınsha saqlap, qısqartıp atırman...")
+                await status.edit_text(
+                    "🎞 Video ólshemi úlken. Sapasın múmkin bolǵanınsha saqlap, qısqartıp atırman..."
+                )
                 media_path = await compress_video(media_path, compressed_path, duration)
 
             upload = FSInputFile(media_path, filename=media_path.name)
@@ -187,7 +210,7 @@ async def link_handler(message: Message):
 
     except FileTooLargeError as exc:
         await status.edit_text(
-            f"⚠️ {exc}\\nKishiirek fayldı jiberip kóriń."
+            f"⚠️ {exc}\nKishiirek fayldı jiberip kóriń."
         )
     except (MessageEmpty, MessageIdInvalid):
         await status.edit_text("Bul jazba tabılmadı yamasa óshirip taslanǵan.")
@@ -199,13 +222,13 @@ async def link_handler(message: Message):
         )
     except Exception:
         error = traceback.format_exc()
-        logger.error("Media júklewde qátelik:\\n%s", error)
+        logger.error("Media júklewde qátelik:\n%s", error)
         await status.edit_text("Házir bul xızmet waqıtsha islemey tur. Keyinirek qayta urınıp kóriń.")
         if ADMIN_ID:
             try:
                 await bot.send_message(
                     ADMIN_ID,
-                    "⚠️ SkachatQr xızmetinde qátelik júz berdi:\\n" + error[-3500:],
+                    "⚠️ SkachatQr xızmetinde qátelik júz berdi:\n" + error[-3500:],
                 )
             except Exception:
                 logger.exception("Adminǵa qátelik xabarın jiberiw múmkin bolmadı.")
