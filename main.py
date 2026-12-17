@@ -86,6 +86,20 @@ TEXTS["ru"].update({
     "nothing_cancel":"Нет активной загрузки для отмены."
 })
 
+
+TEXTS["kaa"].update({
+    "video":"📥 Video júklenip atır","file":"📥 Fayl júklenip atır",
+    "promo":"@SkachatQr_bot — tez hám qolay media júklew!"
+})
+TEXTS["uz"].update({
+    "video":"📥 Video yuklanmoqda","file":"📥 Fayl yuklanmoqda",
+    "promo":"@SkachatQr_bot — tez va qulay media yuklash!"
+})
+TEXTS["ru"].update({
+    "video":"📥 Загружается видео","file":"📥 Загружается файл",
+    "promo":"@SkachatQr_bot — быстрая и удобная загрузка медиа!"
+})
+
 def load_user_languages():
     try:
         data = json.loads(LANGUAGES_PATH.read_text(encoding="utf-8"))
@@ -320,7 +334,7 @@ async def start_handler(message: Message):
         await message.answer(tr(user_id, "choose"), reply_markup=language_keyboard())
         return
     display_name = message.from_user.full_name if message.from_user else "dos"
-    await message.answer(tr(user_id, "welcome").format(name=display_name) + ("\n\n📢 @SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else ""))
+    await message.answer(tr(user_id, "welcome").format(name=display_name) + ("\n\n📢 " + tr(user_id, "promo") if watermark_enabled else ""))
 
 
 @dp.message(Command("language"))
@@ -343,7 +357,7 @@ async def language_callback_handler(callback: CallbackQuery):
         return
     if callback.message:
         await callback.message.edit_text(tr(callback.from_user.id, "language_saved"))
-        await callback.message.answer(tr(callback.from_user.id, "welcome").format(name=callback.from_user.full_name) + ("\n\n📢 @SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else ""))
+        await callback.message.answer(tr(callback.from_user.id, "welcome").format(name=callback.from_user.full_name) + ("\n\n📢 " + tr(callback.from_user.id, "promo") if watermark_enabled else ""))
     await callback.answer()
 
 
@@ -421,7 +435,7 @@ async def audio_yes_handler(callback: CallbackQuery):
             chat_id=callback.message.chat.id,
             from_chat_id=archive_chat_id,
             message_id=audio_message_id,
-            caption="@SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else None,
+            caption=tr(callback.from_user.id, "promo") if watermark_enabled else None,
         )
         pending_audio_requests.pop(audio_message_id, None)
         await callback.message.delete()
@@ -499,7 +513,7 @@ async def handle_platform_link(message: Message, url: str):
             def download():
                 with yt_dlp.YoutubeDL(options) as ydl:
                     return ydl.extract_info(url, download=True)
-            await update_progress(status, "📥 Video júklenip atır", 5, 100)
+            await update_progress(status, "video", 5, 100)
             info = await asyncio.to_thread(download)
             files = [p for p in glob.glob(os.path.join(temp_dir, "*")) if os.path.isfile(p) and not p.endswith((".part", ".ytdl"))]
             if not files:
@@ -514,17 +528,17 @@ async def handle_platform_link(message: Message, url: str):
             promo = "@SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else None
             if watermark_enabled:
                 upload_path = await add_video_watermark(media_path, Path(temp_dir) / "watermarked_video.mp4", status, duration)
-            await update_progress(status, "📥 Video júklenip atır", 88, 100)
+            await update_progress(status, "video", 88, 100)
             archived = await user_client.send_video(
                 archive_chat_id, str(upload_path), caption=None, duration=duration,
                 width=width, height=height, supports_streaming=True,
             )
-            await update_progress(status, "📥 Video júklenip atır", 97, 100)
+            await update_progress(status, "video", 97, 100)
             await bot.copy_message(
                 chat_id=message.chat.id, from_chat_id=archive_chat_id,
                 message_id=archived.id, caption=promo,
             )
-            await update_progress(status, "📥 Video júklenip atır", 100, 100)
+            await update_progress(status, "video", 100, 100)
             audio_path = Path(temp_dir) / "extracted_audio.mp3"
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
             proc = await asyncio.create_subprocess_exec(
@@ -610,7 +624,7 @@ async def link_handler(message: Message):
             video_duration = int(round(getattr(video_media, "duration", 0) or 0)) if video_media else 0
             video_width = int(getattr(video_media, "width", 0) or 0) if video_media else 0
             video_height = int(getattr(video_media, "height", 0) or 0) if video_media else 0
-            progress_label = "📥 Video júklenip atır" if is_video else "📥 Fayl júklenip atır"
+            progress_label = "video" if is_video else "file"
             await update_progress(status, progress_label, 0, 100)
             last_download_update = -2
 
@@ -643,7 +657,7 @@ async def link_handler(message: Message):
 
             request_id = f"{message.chat.id}_{message.message_id}"
             # The admin switch controls both the video logo and the bot promo caption.
-            user_caption = "@SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else ""
+            user_caption = tr(user_id, "promo") if watermark_enabled else ""
             if video_media:
                 if watermark_enabled:
                     logger.info("Video watermark is ENABLED for request %s.", request_id)
@@ -713,11 +727,11 @@ async def link_handler(message: Message):
                     pending_audio_requests[archived_audio.id] = user_id
                     audio_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
                         InlineKeyboardButton(
-                            text="🎵 Awa, kerek",
+                            text=tr(user_id, "audio_yes"),
                             callback_data=f"audio_yes:{archived_audio.id}",
                         ),
                         InlineKeyboardButton(
-                            text="❌ Kerek emes",
+                            text=tr(user_id, "audio_no"),
                             callback_data=f"audio_no:{archived_audio.id}",
                         ),
                     ]])
