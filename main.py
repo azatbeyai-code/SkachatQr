@@ -740,7 +740,7 @@ async def handle_super_download_link(message: Message, url: str):
             logger.debug("Could not update cancelled Super Download status.", exc_info=True)
     except Exception:
         error = traceback.format_exc()
-        logger.error("Super Download failed for %s:\\n%s", url, error)
+        logger.error("Super Download failed for %s:\n%s", url, error)
         try:
             await status.delete()
         except Exception:
@@ -761,7 +761,7 @@ async def link_handler(message: Message):
         return
 
     if user_id in super_download_users:
-        url_match = re.search(r"https?://[^\\s]+", message.text or "", re.IGNORECASE)
+        url_match = re.search(r"https?://[^\s]+", message.text or "", re.IGNORECASE)
         if not url_match:
             await message.answer(tr(user_id, "super_invalid"))
             return
