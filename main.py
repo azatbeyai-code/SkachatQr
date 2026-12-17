@@ -2,7 +2,6 @@ import asyncio
 import logging
 import os
 import re
-import shutil
 import tempfile
 import traceback
 from pathlib import Path
@@ -36,13 +35,14 @@ bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 user_client = None
 
-# Telegram Bot API hosted endpoint accepts files up to 50 MB.
-# Keep a safety margin to avoid boundary/metadata-related rejections.
+# Hosted Telegram Bot API upload cap; larger files use the linked MTProto account.
 BOT_UPLOAD_LIMIT = 48 * 1024 * 1024
+# Conservative MTProto upload ceiling for regular Telegram accounts.
+MTPROTO_UPLOAD_LIMIT = 2 * 1024 * 1024 * 1024
 
 
 class FileTooLargeError(Exception):
-    """The downloaded media cannot be sent within Telegram Bot API limits."""
+    """The file exceeds the supported upload size."""
 
 
 LINK_RE = re.compile(
@@ -66,73 +66,28 @@ def parse_post_link(text: str):
     return chat_id, int(message_id)
 
 
-async def probe_duration(video_path: Path) -> float:
-    ffprobe = shutil.which("ffprobe")
-    if not ffprobe:
-        return 0.0
-    process = await asyncio.create_subprocess_exec(
-        ffprobe, "-v", "error", "-show_entries", "format=duration",
-        "-of", "default=noprint_wrappers=1:nokey=1", str(video_path),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL,
-    )
-    stdout, _ = await process.communicate()
-    if process.returncode != 0:
-        return 0.0
-    try:
-        return float(stdout.decode().strip())
-    except (TypeError, ValueError):
-        return 0.0
+async def send_large_file_via_user_account(
+    recipient_id: int,
+    recipient_username: str | None,
+    file_path: Path,
+    is_video: bool,
+):
+    """Send files above the hosted Bot API limit through the linked MTProto account."""
+    recipient = f"@{recipient_username}" if recipient_username else recipient_id
 
-
-async def compress_video(input_path: Path, output_path: Path, duration: float):
-    """Re-encode an oversized video to fit safely under the Bot API upload cap."""
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
-        raise FileTooLargeError(
-            "Video 48 MB-dan úlken, al serverde FFmpeg tabılmadı."
+    if is_video:
+        return await user_client.send_video(
+            chat_id=recipient,
+            video=str(file_path),
+            caption="✅ Tayın!",
+            supports_streaming=True,
         )
 
-    if not duration or duration <= 0:
-        duration = await probe_duration(input_path)
-    if not duration or duration <= 0:
-        raise FileTooLargeError("Video uzınlıǵın anıqlaw múmkin bolmadı.")
-
-    # Aim for ~42 MB, leaving room below Telegram's 50 MB limit.
-    target_bytes = 42 * 1024 * 1024
-    audio_bitrate = 96_000
-    total_bitrate = int(target_bytes * 8 / duration * 0.90)
-    video_bitrate = max(160_000, total_bitrate - audio_bitrate)
-
-    command = [
-        ffmpeg, "-y", "-i", str(input_path),
-        "-map", "0:v:0", "-map", "0:a:0?",
-        "-vf", "scale='min(1280,iw)':-2",
-        "-c:v", "libx264", "-preset", "veryfast",
-        "-b:v", str(video_bitrate),
-        "-maxrate", str(video_bitrate),
-        "-bufsize", str(video_bitrate * 2),
-        "-c:a", "aac", "-b:a", str(audio_bitrate),
-        "-movflags", "+faststart",
-        str(output_path),
-    ]
-
-    process = await asyncio.create_subprocess_exec(
-        *command,
-        stdout=asyncio.subprocess.DEVNULL,
-        stderr=asyncio.subprocess.PIPE,
+    return await user_client.send_document(
+        chat_id=recipient,
+        document=str(file_path),
+        caption="✅ Tayın!",
     )
-    _, stderr = await process.communicate()
-    if process.returncode != 0 or not output_path.is_file():
-        detail = stderr.decode("utf-8", errors="replace")[-1500:]
-        raise RuntimeError(f"FFmpeg video compress qáteligi: {detail}")
-
-    if output_path.stat().st_size > BOT_UPLOAD_LIMIT:
-        raise FileTooLargeError(
-            "Video qısqartılǵannan keyin de Telegram jiberiw sheginen úlken."
-        )
-
-    return output_path
 
 
 @dp.message(CommandStart())
@@ -171,59 +126,78 @@ async def link_handler(message: Message):
                 raise RuntimeError("Media faylı júklenbedi.")
 
             media_path = Path(downloaded)
-            if media_path.stat().st_size > BOT_UPLOAD_LIMIT:
-                video = source_message.video
-                is_video = video is not None or (
-                    source_message.document is not None
-                    and (source_message.document.mime_type or "").startswith("video/")
-                )
-                if not is_video:
-                    raise FileTooLargeError(
-                        "Bul fayl 48 MB-dan úlken. Telegram bot arqalı jiberiw shegi — 50 MB."
-                    )
-
-                duration = float(video.duration or 0) if video else 0
-                compressed_path = Path(temp_dir) / f"compressed_{media_path.stem}.mp4"
-                await status.edit_text(
-                    "🎞 Video ólshemi úlken. Sapasın múmkin bolǵanınsha saqlap, qısqartıp atırman..."
-                )
-                media_path = await compress_video(media_path, compressed_path, duration)
-
-            upload = FSInputFile(media_path, filename=media_path.name)
-            if source_message.video or (
+            file_size = media_path.stat().st_size
+            is_video = source_message.video is not None or (
                 source_message.document is not None
                 and (source_message.document.mime_type or "").startswith("video/")
-            ):
-                await message.answer_video(upload, caption="✅ Tayın!")
-            elif source_message.photo:
-                await message.answer_photo(upload, caption="✅ Tayın!")
-            elif source_message.audio:
-                await message.answer_audio(upload, caption="✅ Tayın!")
-            elif source_message.animation:
-                await message.answer_animation(upload, caption="✅ Tayın!")
-            elif source_message.voice:
-                await message.answer_voice(upload, caption="✅ Tayın!")
-            else:
-                await message.answer_document(upload, caption="✅ Tayın!")
+            )
+
+            if file_size > MTPROTO_UPLOAD_LIMIT:
+                raise FileTooLargeError(
+                    "Fayl 2 GB-dan úlken. Telegram akkauntınıń júklew sheginen asıp ketti."
+                )
+
+            if file_size > BOT_UPLOAD_LIMIT:
+                await status.edit_text(
+                    "📤 Fayl 50 MB-dan úlken. Original sapasın saqlap, Telegram akkauntı arqalı jiberip atırman..."
+                )
+                await send_large_file_via_user_account(
+                    recipient_id=message.from_user.id,
+                    recipient_username=message.from_user.username,
+                    file_path=media_path,
+                    is_video=is_video,
+                )
+                await status.edit_text(
+                    "✅ Fayl jiberildi! Ol sizge baylanǵan Telegram akkauntı arqalı jetkizildi."
+                )
+                return
+
+            upload = FSInputFile(media_path, filename=media_path.name)
+            try:
+                if source_message.video:
+                    await message.answer_video(upload, caption="✅ Tayın!")
+                elif source_message.photo:
+                    await message.answer_photo(upload, caption="✅ Tayın!")
+                elif source_message.audio:
+                    await message.answer_audio(upload, caption="✅ Tayın!")
+                elif source_message.animation:
+                    await message.answer_animation(upload, caption="✅ Tayın!")
+                elif source_message.voice:
+                    await message.answer_voice(upload, caption="✅ Tayın!")
+                else:
+                    await message.answer_document(upload, caption="✅ Tayın!")
+            except TelegramEntityTooLarge:
+                # Rare boundary case: retry through MTProto while the temp file still exists.
+                await status.edit_text(
+                    "📤 Telegram Bot API fayldı qabıl etpedi. Original fayldı basqa kanal arqalı jiberip atırman..."
+                )
+                await send_large_file_via_user_account(
+                    recipient_id=message.from_user.id,
+                    recipient_username=message.from_user.username,
+                    file_path=media_path,
+                    is_video=is_video,
+                )
+                await status.edit_text(
+                    "✅ Fayl jiberildi! Ol sizge baylanǵan Telegram akkauntı arqalı jetkizildi."
+                )
+                return
 
         await status.delete()
 
     except FileTooLargeError as exc:
-        await status.edit_text(
-            f"⚠️ {exc}\nKishiirek fayldı jiberip kóriń."
-        )
+        await status.edit_text(f"⚠️ {exc}")
     except (MessageEmpty, MessageIdInvalid):
         await status.edit_text("Bul jazba tabılmadı yamasa óshirip taslanǵan.")
     except PeerIdInvalid:
-        await status.edit_text("Bul kanalǵa kiriw múmkin emes. Akkaunt kanalǵa qosılǵanın tekseriń.")
-    except TelegramEntityTooLarge:
         await status.edit_text(
-            "⚠️ Fayl Telegram jiberiw sheginen úlken. Video bolsa, FFmpeg arqalı qısqartıp qayta urınıń."
+            "⚠️ Fayldı sizge jiberiw ushın Telegram akkauntıńızdıń username-i kerek. Telegram sazlawlarında username ornatıp, qayta urınıń."
         )
     except Exception:
         error = traceback.format_exc()
         logger.error("Media júklewde qátelik:\n%s", error)
-        await status.edit_text("Házir bul xızmet waqıtsha islemey tur. Keyinirek qayta urınıp kóriń.")
+        await status.edit_text(
+            "Házir bul xızmet waqıtsha islemey tur. Keyinirek qayta urınıp kóriń."
+        )
         if ADMIN_ID:
             try:
                 await bot.send_message(
