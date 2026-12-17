@@ -209,7 +209,11 @@ async def link_handler(message: Message):
 
             media_path = Path(downloaded)
             file_size = media_path.stat().st_size
-            is_video = source_message.video is not None or (
+            # Telegram's native video media is MP4-compatible. Video documents may
+            # be MKV, MOV, WEBM, etc.; keep those as documents to preserve the
+            # original filename, extension, and container format.
+            is_native_video = source_message.video is not None
+            is_video = is_native_video or (
                 source_message.document is not None
                 and (source_message.document.mime_type or "").startswith("video/")
             )
@@ -237,7 +241,7 @@ async def link_handler(message: Message):
                         recipient_id=message.from_user.id,
                         recipient_username=message.from_user.username,
                         file_path=media_path,
-                        is_video=is_video,
+                        is_video=is_native_video,
                         progress_callback=large_upload_progress,
                     )
                 finally:
@@ -282,7 +286,7 @@ async def link_handler(message: Message):
                     recipient_id=message.from_user.id,
                     recipient_username=message.from_user.username,
                     file_path=media_path,
-                    is_video=is_video,
+                    is_video=is_native_video,
                     progress_callback=bot_upload_progress,
                 )
                 await status.edit_text(
