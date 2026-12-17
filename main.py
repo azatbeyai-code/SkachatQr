@@ -10,7 +10,7 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.exceptions import TelegramEntityTooLarge
 from aiogram.filters import CommandStart
 from aiogram.enums import ChatAction
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from aiogram.types.input_file import InputFile
 from dotenv import load_dotenv
 from pyrogram import Client
@@ -36,6 +36,16 @@ logger = logging.getLogger("skachatqr")
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 user_client = None
+active_downloads: dict[int, asyncio.Task] = {}
+
+
+def cancel_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[[
+            InlineKeyboardButton(text="❌ Otmen", callback_data="cancel_download")
+        ]]
+    )
+
 
 # Hosted Telegram Bot API upload cap; larger files use the linked MTProto account.
 BOT_UPLOAD_LIMIT = 48 * 1024 * 1024
@@ -61,7 +71,7 @@ async def update_progress(status: Message, phase: str, current: int, total: int)
         f"{progress_bar(percent)} {percent:.0f}%"
     )
     try:
-        await status.edit_text(text)
+        await status.edit_text(text, reply_markup=cancel_keyboard())
     except Exception as exc:
         # Telegram may reject an unchanged message; progress must continue regardless.
         if "message is not modified" not in str(exc).lower():
@@ -147,6 +157,12 @@ async def start_handler(message: Message):
 
 @dp.message(F.text)
 async def link_handler(message: Message):
+    user_id = message.from_user.id
+    running_task = active_downloads.get(user_id)
+    if running_task and not running_task.done():
+        await message.answer("⏳ Aldıńǵı video ele júklenip atır. Tamam bolǵanınsha kútiń, keyin jańa silteme jiberiń.")
+        return
+
     parsed = parse_post_link(message.text)
     if not parsed:
         await message.answer(
@@ -156,7 +172,12 @@ async def link_handler(message: Message):
         return
 
     chat_id, message_id = parsed
-    status = await message.answer("⏳ Jazba tekserilip atır...")
+    current_task = asyncio.current_task()
+    active_downloads[user_id] = current_task
+    status = await message.answer(
+        "⏳ Jazba tekserilip atır...",
+        reply_markup=cancel_keyboard(),
+    )
 
     try:
         source_message = await user_client.get_messages(chat_id, message_id)
@@ -271,19 +292,26 @@ async def link_handler(message: Message):
 
         await status.delete()
 
+    except asyncio.CancelledError:
+        try:
+            await status.edit_text("❌ Júklew biykar etildi.", reply_markup=None)
+        except Exception:
+            logger.debug("Could not update cancelled download status.", exc_info=True)
     except FileTooLargeError as exc:
-        await status.edit_text(f"⚠️ {exc}")
+        await status.edit_text(f"⚠️ {exc}", reply_markup=None)
     except (MessageEmpty, MessageIdInvalid):
-        await status.edit_text("Bul jazba tabılmadı yamasa óshirip taslanǵan.")
+        await status.edit_text("Bul jazba tabılmadı yamasa óshirip taslanǵan.", reply_markup=None)
     except PeerIdInvalid:
         await status.edit_text(
-            "⚠️ Fayldı sizge jiberiw ushın Telegram akkauntıńızdıń username-i kerek. Telegram sazlawlarında username ornatıp, qayta urınıń."
+            "⚠️ Fayldı sizge jiberiw ushın Telegram akkauntıńızdıń username-i kerek. Telegram sazlawlarında username ornatıp, qayta urınıń.",
+            reply_markup=None,
         )
     except Exception:
         error = traceback.format_exc()
         logger.error("Media júklewde qátelik:\n%s", error)
         await status.edit_text(
-            "Házir bul xızmet waqıtsha islemey tur. Keyinirek qayta urınıp kóriń."
+            "Házir bul xızmet waqıtsha islemey tur. Keyinirek qayta urınıp kóriń.",
+            reply_markup=None,
         )
         if ADMIN_ID:
             try:
@@ -293,6 +321,9 @@ async def link_handler(message: Message):
                 )
             except Exception:
                 logger.exception("Adminǵa qátelik xabarın jiberiw múmkin bolmadı.")
+    finally:
+        if active_downloads.get(user_id) is current_task:
+            active_downloads.pop(user_id, None)
 
 
 async def keep_chat_action(chat_id: int, action: ChatAction):
