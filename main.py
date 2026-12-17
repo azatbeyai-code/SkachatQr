@@ -193,7 +193,7 @@ async def link_handler(message: Message):
                     await update_progress(status, "📦 Jabıq arxiv kanalǵa júklenip atır", current, total)
 
             request_id = f"{message.chat.id}_{message.message_id}"
-            caption = f"Buyırtpa ID: {request_id}"
+            caption = "@SkachatQr_bot — tez hám qolay media júklew!"
             # Preserve the source video exactly: do not run FFmpeg, add overlays, or re-encode.
             # Upload the downloaded original bytes directly to Telegram.
             if source_message.video:
