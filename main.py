@@ -330,9 +330,10 @@ async def link_handler(message: Message):
                 if mime.startswith("video/") or filename.endswith((".mp4", ".mov", ".m4v", ".webm", ".mkv")):
                     video_media = source_message.document
             is_video = bool(video_media)
-            video_duration = getattr(video_media, "duration", 0) or 0 if video_media else 0
-            video_width = getattr(video_media, "width", 0) or 0 if video_media else 0
-            video_height = getattr(video_media, "height", 0) or 0 if video_media else 0
+            # Telegram Bot API expects integer duration; Pyrogram may expose float seconds.
+            video_duration = int(round(getattr(video_media, "duration", 0) or 0)) if video_media else 0
+            video_width = int(getattr(video_media, "width", 0) or 0) if video_media else 0
+            video_height = int(getattr(video_media, "height", 0) or 0) if video_media else 0
             progress_label = "📥 Video júklenip atır" if is_video else "📥 Fayl júklenip atır"
             await update_progress(status, progress_label, 0, 100)
             last_download_update = -2
