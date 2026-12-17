@@ -760,21 +760,23 @@ async def link_handler(message: Message):
         await message.answer(tr(user_id, "wait"))
         return
 
-    if user_id in super_download_users:
-        url_match = re.search(r"https?://[^\s]+", message.text or "", re.IGNORECASE)
-        if not url_match:
-            await message.answer(tr(user_id, "super_invalid"))
-            return
-        await handle_super_download_link(message, url_match.group(0).rstrip(".,);]"))
-        return
-
     platform_match = PLATFORM_URL_RE.search(message.text or "")
     if platform_match:
+        super_download_users.discard(user_id)
         await handle_platform_link(message, platform_match.group(0).rstrip(".,)"))
         return
 
     parsed = parse_post_link(message.text)
+    if parsed:
+        super_download_users.discard(user_id)
     if not parsed:
+        if user_id in super_download_users:
+            url_match = re.search(r"https?://[^\s]+", message.text or "", re.IGNORECASE)
+            if not url_match:
+                await message.answer(tr(user_id, "super_invalid"))
+                return
+            await handle_super_download_link(message, url_match.group(0).rstrip(".,);]"))
+            return
         await message.answer(tr(user_id, "bad_link"))
         return
 
