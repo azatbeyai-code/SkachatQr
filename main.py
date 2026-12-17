@@ -109,7 +109,7 @@ async def add_video_watermark(source: Path, output: Path) -> Path:
     # Keep the stored frame orientation and metadata. Only the video stream is
     # re-encoded; audio is stream-copied whenever the MP4 container supports it.
     vf = (
-        "[1:v]scale=w=220:h=-1,"
+        "[1:v]scale=w=120:h=-1,"
         "format=rgba,colorchannelmixer=aa=0.78[wm];"
         "[0:v][wm]overlay=x=W-w-24:y=H-h-24:format=auto,format=yuv420p[v]"
     )
