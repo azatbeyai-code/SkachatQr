@@ -72,7 +72,7 @@ user_client = None
 archive_chat_id = None
 active_downloads: dict[int, asyncio.Task] = {}
 pending_audio_requests: dict[int, int] = {}  # archive audio message ID -> requesting user ID
-PLATFORM_URL_RE = re.compile(r"https?://(?:www\.)?(?:youtube\.com|youtu\.be|m\.youtube\.com|instagram\.com|tiktok\.com|vm\.tiktok\.com)/[^\s]+", re.IGNORECASE)
+PLATFORM_URL_RE = re.compile(r"https?://(?:www\.)?(?:youtube\.com|youtu\.be|m\.youtube\.com|instagram\.com|tiktok\.com|vm\.tiktok\.com|vt\.tiktok\.com)/[^\s]+", re.IGNORECASE)
 
 
 def cancel_keyboard() -> InlineKeyboardMarkup:
@@ -219,7 +219,7 @@ async def start_handler(message: Message):
         "✈️ Telegram — kanal jazbalarınan media alıw\n"
         "🎧 Videodan MP3 ajıratıp alıw\n\n"
         "Siltemeni jiberiń — platformanı ózim anıqlayman."
-        + ("\\n\\n📢 @SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else "")
+        + ("\n\n📢 @SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else "")
     )
 
 
