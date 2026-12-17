@@ -384,7 +384,8 @@ async def handle_platform_link(message: Message, url: str):
     status = await message.answer("⏳ Silteme tekserilip, media júklenip atır...", reply_markup=cancel_keyboard())
     try:
         if not archive_chat_id:
-            await status.edit_text("⚠️ Arxiv kanal menen baylanıs joq.")
+            logger.error("Platform media request received but private archive channel is unavailable.")
+            await status.delete()
             return
         with tempfile.TemporaryDirectory(prefix="skachatqr_platform_") as temp_dir:
             options = {
@@ -463,16 +464,12 @@ async def handle_platform_link(message: Message, url: str):
     except Exception:
         error = traceback.format_exc()
         logger.error("Platformadan media júklewde qátelik:\n%s", error)
+        # Technical failures are reported only to the private archive, never to the user chat or admin DM.
         try:
-            await status.edit_text("Keshiriń, házir bul xızmette waqıtsha qátelik júz berdi. Keyinirek qayta urınıp kóriń.", reply_markup=None)
+            await status.delete()
         except Exception:
-            pass
+            logger.debug("Could not remove failed platform progress message.", exc_info=True)
         await report_error_to_archive("Instagram / TikTok / YouTube", message, error)
-        if ADMIN_ID:
-            try:
-                await bot.send_message(ADMIN_ID, "⚠️ Platforma media xızmetinde qátelik:\n" + error[-3500:])
-            except Exception:
-                logger.exception("Adminǵa platforma qáteligi jiberilmedi.")
     finally:
         if active_downloads.get(user_id) is task:
             active_downloads.pop(user_id, None)
@@ -500,7 +497,7 @@ async def link_handler(message: Message):
         return
 
     if not archive_chat_id:
-        await message.answer("⚠️ Arxiv kanal menen baylanıs ornıtılmaǵan. Adminǵa xabar berildi.")
+        logger.error("Telegram media request received but private archive channel is unavailable.")
         return
 
     source_chat_id, source_message_id = parsed
@@ -651,32 +648,15 @@ async def link_handler(message: Message):
             await status.edit_text("❌ Júklew biykar etildi.", reply_markup=None)
         except Exception:
             logger.debug("Could not update cancelled download status.", exc_info=True)
-    except (MessageEmpty, MessageIdInvalid):
-        await status.edit_text("Bul jazba tabılmadı yamasa óshirip taslanǵan.", reply_markup=None)
-    except PeerIdInvalid:
-        await status.edit_text(
-            "Bul Telegram kanalǵa kiriw múmkin emes. Siltemeni tekseriń yamasa akkauntqa kiriw huqıqın tekseriń.",
-            reply_markup=None,
-        )
     except Exception:
         error = traceback.format_exc()
         logger.error("Media júklewde qátelik:\n%s", error)
+        # Remove the progress message; send the full traceback only to the private archive.
         try:
-            await status.edit_text(
-                "Keshiriń, házir bul xızmette waqıtsha qátelik júz berdi. Keyinirek qayta urınıp kóriń.",
-                reply_markup=None,
-            )
+            await status.delete()
         except Exception:
-            logger.exception("Paydalanıwshıǵa qátelik xabarın kórsetiw múmkin bolmadı.")
+            logger.debug("Could not remove failed Telegram progress message.", exc_info=True)
         await report_error_to_archive("Telegram media júklew", message, error)
-        if ADMIN_ID:
-            try:
-                await bot.send_message(
-                    ADMIN_ID,
-                    "⚠️ Media júklewde qátelik júz berdi:\n" + error[-3500:],
-                )
-            except Exception:
-                logger.exception("Adminǵa qátelik xabarın jiberiw múmkin bolmadı.")
     finally:
         if active_downloads.get(user_id) is current_task:
             active_downloads.pop(user_id, None)
