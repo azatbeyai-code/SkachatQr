@@ -78,7 +78,7 @@ async def link_handler(message: Message):
 
     try:
         source_message = await user_client.get_messages(chat_id, message_id)
-        if not source_message or source_message.empty or not source_message.media:
+        if not source_message or not source_message.media:
             await status.edit_text("Bul siltemede júklewge bolatuǵın media tabılmadı.")
             return
 
@@ -118,9 +118,7 @@ async def link_handler(message: Message):
             try:
                 await bot.send_message(
                     ADMIN_ID,
-                    "⚠️ SkachatQr xızmetinde qátelik júz berdi:\n"
-                    f"<pre>{error[-3500:]}</pre>",
-                    parse_mode="HTML",
+                    "⚠️ SkachatQr xızmetinde qátelik júz berdi:\n" + error[-3500:],
                 )
             except Exception:
                 logger.exception("Adminǵa qátelik xabarın jiberiw múmkin bolmadı.")
