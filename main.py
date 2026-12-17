@@ -7,8 +7,8 @@ import traceback
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F
-from aiogram.filters import CommandStart
 from aiogram.enums import ChatAction
+from aiogram.filters import CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from dotenv import load_dotenv
 from pyrogram import Client
@@ -21,7 +21,11 @@ API_ID = int(os.getenv("API_ID", "0"))
 API_HASH = os.getenv("API_HASH", "").strip()
 SESSION_STRING = os.getenv("SESSION_STRING", "").strip()
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0") or 0)
-ARCHIVE_CHANNEL_ID = os.getenv("ARCHIVE_CHANNEL_ID", "").strip()
+# A numeric channel ID can override this private invite link in FadeHost.
+ARCHIVE_CHANNEL = os.getenv(
+    "ARCHIVE_CHANNEL_ID",
+    "https://t.me/+Sk9qJ5FMT6kwMTNi",
+).strip()
 
 if not BOT_TOKEN or not API_ID or not API_HASH or not SESSION_STRING:
     raise RuntimeError("BOT_TOKEN, API_ID, API_HASH hám SESSION_STRING environment variables kerek.")
@@ -35,15 +39,14 @@ logger = logging.getLogger("skachatqr")
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 user_client = None
+archive_chat_id = None
 active_downloads: dict[int, asyncio.Task] = {}
 
 
 def cancel_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[[
-            InlineKeyboardButton(text="❌ Отмена", callback_data="cancel_download")
-        ]]
-    )
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="❌ Biykar etiw", callback_data="cancel_download")
+    ]])
 
 
 def progress_bar(percent: float, width: int = 12) -> str:
@@ -55,16 +58,31 @@ async def update_progress(status: Message, phase: str, current: int, total: int)
     if not total:
         return
     percent = min(100, current * 100 / total)
-    text = (
-        f"{phase} ⏬\n"
-        f"{progress_bar(percent)} {percent:.0f}%"
-    )
+    text = f"{phase} ⏬\n{progress_bar(percent)} {percent:.0f}%"
     try:
         await status.edit_text(text, reply_markup=cancel_keyboard())
     except Exception as exc:
-        # Telegram may reject an unchanged message; progress must continue regardless.
         if "message is not modified" not in str(exc).lower():
             logger.debug("Progress update skipped: %s", exc)
+
+
+async def resolve_archive_channel():
+    """Resolve the configured private invite link to its numeric channel ID."""
+    value = ARCHIVE_CHANNEL
+    if value.lstrip("-").isdigit():
+        return int(value)
+
+    if "t.me/+" in value or "joinchat/" in value:
+        invite = await user_client.check_chat_invite(value)
+        already_joined_chat = getattr(invite, "chat", None)
+        if already_joined_chat:
+            chat = already_joined_chat
+        else:
+            chat = await user_client.join_chat(value)
+        return chat.id
+
+    chat = await user_client.get_chat(value)
+    return chat.id
 
 
 LINK_RE = re.compile(
@@ -78,20 +96,15 @@ def parse_post_link(text: str):
     match = LINK_RE.search(text or "")
     if not match:
         return None
-
     private_channel_id, username, message_id = match.groups()
-    if private_channel_id:
-        chat_id = int(f"-100{private_channel_id}")
-    else:
-        chat_id = username
-
+    chat_id = int(f"-100{private_channel_id}") if private_channel_id else username
     return chat_id, int(message_id)
 
 
 @dp.message(CommandStart())
 async def start_handler(message: Message):
     if message.from_user and message.from_user.id in active_downloads:
-        await message.answer("⏳ Aldıńǵı video júklenip atır. Ol tamam bolǵanınsha kútiń.")
+        await message.answer("⏳ Aldıńǵı fayl júklenip atır. Tamam bolǵanınsha kútiń.")
         return
     await message.answer(
         "Sálem! 👋\n"
@@ -99,12 +112,23 @@ async def start_handler(message: Message):
     )
 
 
+@dp.callback_query(F.data == "cancel_download")
+async def cancel_download_handler(callback: CallbackQuery):
+    user_id = callback.from_user.id
+    task = active_downloads.get(user_id)
+    if task and not task.done():
+        task.cancel()
+        await callback.answer("Júklew biykar etilip atır.")
+    else:
+        await callback.answer("Biykar etiletuǵın júklew joq.")
+
+
 @dp.message(F.text)
 async def link_handler(message: Message):
     user_id = message.from_user.id
     running_task = active_downloads.get(user_id)
     if running_task and not running_task.done():
-        await message.answer("⏳ Aldıńǵı video ele júklenip atır. Tamam bolǵanınsha kútiń, keyin jańa silteme jiberiń.")
+        await message.answer("⏳ Aldıńǵı fayl ele júklenip atır. Tamam bolǵannan keyin jańa silteme jiberiń.")
         return
 
     parsed = parse_post_link(message.text)
@@ -115,27 +139,24 @@ async def link_handler(message: Message):
         )
         return
 
-    if not ARCHIVE_CHANNEL_ID:
-        await message.answer("⚠️ Arxiv kanal sozlanbaǵan. Admin ARCHIVE_CHANNEL_ID parametrin kirgiziwi kerek.")
+    if not archive_chat_id:
+        await message.answer("⚠️ Arxiv kanal menen baylanıs ornıtılmaǵan. Adminǵa xabar berildi.")
         return
 
-    chat_id, message_id = parsed
+    source_chat_id, source_message_id = parsed
     current_task = asyncio.current_task()
     active_downloads[user_id] = current_task
-    status = await message.answer(
-        "⏳ Jazba tekserilip atır...",
-        reply_markup=cancel_keyboard(),
-    )
+    status = await message.answer("⏳ Jazba tekserilip atır...", reply_markup=cancel_keyboard())
 
     try:
-        source_message = await user_client.get_messages(chat_id, message_id)
+        source_message = await user_client.get_messages(source_chat_id, source_message_id)
         if not source_message or not source_message.media:
             await status.edit_text("Bul siltemede júklewge bolatuǵın media tabılmadı.", reply_markup=None)
             return
 
         with tempfile.TemporaryDirectory(prefix="skachatqr_") as temp_dir:
             await update_progress(status, "📥 Fayl júklenip atır", 0, 100)
-            last_download_update = 0
+            last_download_update = -2
 
             async def download_progress(current, total, *_):
                 nonlocal last_download_update
@@ -153,33 +174,58 @@ async def link_handler(message: Message):
                 raise RuntimeError("Media faylı júklenbedi.")
 
             media_path = Path(downloaded)
-            # Upload to the private archive channel with the user account.
-            archive_chat = int(ARCHIVE_CHANNEL_ID) if ARCHIVE_CHANNEL_ID.lstrip("-").isdigit() else ARCHIVE_CHANNEL_ID
-            last_archive_update = 0
+            last_archive_update = -2
 
             async def archive_progress(current, total, *_):
                 nonlocal last_archive_update
                 percent = int(current * 100 / total) if total else 0
                 if percent >= last_archive_update + 2 or current >= total:
                     last_archive_update = percent
-                    await update_progress(status, "📦 Arxiv kanalǵa júklenip atır", current, total)
+                    await update_progress(status, "📦 Jabıq arxiv kanalǵa júklenip atır", current, total)
 
-            caption = f"SkachatQr | Buyırtpa ID: {message.chat.id}_{message.message_id}"
+            request_id = f"{message.chat.id}_{message.message_id}"
+            caption = f"Buyırtpa ID: {request_id}"
             if source_message.video:
-                archived = await user_client.send_video(archive_chat, str(media_path), caption=caption, width=video_width, height=video_height, duration=video_duration, supports_streaming=True, progress=archive_progress)
+                video = source_message.video
+                archived = await user_client.send_video(
+                    archive_chat_id,
+                    str(media_path),
+                    caption=caption,
+                    width=video.width or 0,
+                    height=video.height or 0,
+                    duration=video.duration or 0,
+                    supports_streaming=True,
+                    progress=archive_progress,
+                )
             elif source_message.photo:
-                archived = await user_client.send_photo(archive_chat, str(media_path), caption=caption, progress=archive_progress)
+                archived = await user_client.send_photo(
+                    archive_chat_id, str(media_path), caption=caption, progress=archive_progress
+                )
             elif source_message.audio:
-                archived = await user_client.send_audio(archive_chat, str(media_path), caption=caption, progress=archive_progress)
+                archived = await user_client.send_audio(
+                    archive_chat_id, str(media_path), caption=caption, progress=archive_progress
+                )
             elif source_message.animation:
-                archived = await user_client.send_animation(archive_chat, str(media_path), caption=caption, progress=archive_progress)
+                archived = await user_client.send_animation(
+                    archive_chat_id, str(media_path), caption=caption, progress=archive_progress
+                )
             elif source_message.voice:
-                archived = await user_client.send_voice(archive_chat, str(media_path), caption=caption, progress=archive_progress)
+                archived = await user_client.send_voice(
+                    archive_chat_id, str(media_path), caption=caption, progress=archive_progress
+                )
             else:
-                archived = await user_client.send_document(archive_chat, str(media_path), caption=caption, progress=archive_progress)
+                archived = await user_client.send_document(
+                    archive_chat_id, str(media_path), caption=caption, progress=archive_progress
+                )
 
             await status.edit_text("📤 Arxivdan sizge jiberilip atır...", reply_markup=cancel_keyboard())
-            await bot.copy_message(chat_id=message.chat.id, from_chat_id=archive_chat, message_id=archived.id)
+            # The bot copies the archived post; the personal account never messages users.
+            await bot.copy_message(
+                chat_id=message.chat.id,
+                from_chat_id=archive_chat_id,
+                message_id=archived.id,
+                caption="",
+            )
         await status.delete()
 
     except asyncio.CancelledError:
@@ -187,13 +233,11 @@ async def link_handler(message: Message):
             await status.edit_text("❌ Júklew biykar etildi.", reply_markup=None)
         except Exception:
             logger.debug("Could not update cancelled download status.", exc_info=True)
-    except FileTooLargeError as exc:
-        await status.edit_text(f"⚠️ {exc}", reply_markup=None)
     except (MessageEmpty, MessageIdInvalid):
         await status.edit_text("Bul jazba tabılmadı yamasa óshirip taslanǵan.", reply_markup=None)
     except PeerIdInvalid:
         await status.edit_text(
-            "Bul Telegram kanalǵa kiriw múmkin emes. Siltemeni tekseriń yamasa kanalǵa kiriw huqıqı bar akkaunt penen qayta urınıń.",
+            "Bul Telegram kanalǵa kiriw múmkin emes. Siltemeni tekseriń yamasa akkauntqa kiriw huqıqın tekseriń.",
             reply_markup=None,
         )
     except Exception:
@@ -207,7 +251,7 @@ async def link_handler(message: Message):
             try:
                 await bot.send_message(
                     ADMIN_ID,
-                    "⚠️ SkachatQr xızmetinde qátelik júz berdi:\n" + error[-3500:],
+                    "⚠️ Media júklewde qátelik júz berdi:\n" + error[-3500:],
                 )
             except Exception:
                 logger.exception("Adminǵa qátelik xabarın jiberiw múmkin bolmadı.")
@@ -228,7 +272,7 @@ async def keep_chat_action(chat_id: int, action: ChatAction):
 
 
 async def main():
-    global user_client
+    global user_client, archive_chat_id
 
     user_client = Client(
         "skachatqr_user",
@@ -241,6 +285,14 @@ async def main():
     try:
         await user_client.start()
         logger.info("Telegram user client is ready.")
+        archive_chat_id = await resolve_archive_channel()
+        logger.info("Private archive channel resolved: %s", archive_chat_id)
+
+        # Confirm the bot can read/copy posts from the private archive channel.
+        me = await bot.get_me()
+        member = await bot.get_chat_member(archive_chat_id, me.id)
+        if member.status not in {"administrator", "creator"}:
+            raise RuntimeError("Bot arxiv kanalda admin emes. Botqa admin huqıqın beriń.")
         await dp.start_polling(bot)
     finally:
         if user_client.is_connected:
