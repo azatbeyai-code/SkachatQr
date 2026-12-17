@@ -40,6 +40,10 @@ TEXTS = {
 "uz":{"choose":"🌐 Tilni tanlang:","welcome":"Assalomu alaykum, {name}! 👋\n\n🤖 Bot xizmatlari:\n📥 Instagram — Reels va ochiq postlarni yuklash\n🎵 TikTok — videolarni yuklash\n▶️ YouTube — video va audio yuklash\n✈️ Telegram — kanal postlaridan media olish\n🎧 Videodan MP3 ajratib olish\n\nHavolani yuboring — platformani o‘zim aniqlayman.","cancel":"❌ Bekor qilish","video":"📥 Video yuklanmoqda","file":"📥 Fayl yuklanmoqda","platform_status":"⏳ Havola tekshirilmoqda, media yuklanmoqda...","audio_prompt":"🎵 Videodan audio kerakmi?","audio_yes":"🎵 Ha, kerak","audio_no":"❌ Kerak emas","language_saved":"✅ Til saqlandi!"},
 "ru":{"choose":"🌐 Выберите язык:","welcome":"Здравствуйте, {name}! 👋\n\n🤖 Возможности бота:\n📥 Instagram — загрузка Reels и открытых публикаций\n🎵 TikTok — загрузка видео\n▶️ YouTube — загрузка видео и аудио\n✈️ Telegram — получение медиа из публикаций каналов\n🎧 Извлечение MP3 из видео\n\nОтправьте ссылку — платформу определю автоматически.","cancel":"❌ Отменить","video":"📥 Загружается видео","file":"📥 Загружается файл","platform_status":"⏳ Проверяю ссылку и загружаю медиа...","audio_prompt":"🎵 Извлечь аудио из видео?","audio_yes":"🎵 Да, нужно","audio_no":"❌ Не нужно","language_saved":"✅ Язык сохранён!"}
 }
+TEXTS["kaa"].update({"logo_on":"Logo basıw ASHIQ","logo_off":"Logo basıw JAWIQ","admin_title":"⚙️ Admin basqarıw bólimi","on":"ASHIQ ✅","off":"JAWIQ ⛔","on_action":"Endi jiberilgen videolarǵa logotip basıladı.","off_action":"Endi videolarǵa logotip basılmaydı; original video ózgerissiz jiberiledi.","admin_explain":"ASHIQ: logotip hám bot reklaması qosıladı.\\nJAWIQ: ekewi de óshirilip, video original túrinde jiberiledi.\\n\\nTómendegi túymeler arqalı tańlań.","logo_enabled":"Logotip basıw asıldı.","logo_disabled":"Logotip basıw óshirildi.","admin_only":"Bul bólim tek admin ushın.","save_error":"Sazlamanı saqlawda qátelik.","start_again":"⏳ Aldıńǵı fayl júklenip atır. Tamam bolǵanınsha kútiń.","wait":"⏳ Aldıńǵı fayl ele júklenip atır. Tamam bolǵannan keyin jańa silteme jiberiń.","checking":"⏳ Jazba tekserilip atır...","bad_link":"Telegram jazbasınıń durıs siltemesin jiberiń.\\nMısalı: https://t.me/channel/123","no_media":"Bul siltemede júklewge bolatuǵın media tabılmadı.","audio_missing":"Audio tabılmadı.","not_yours":"Bul soraw sizge tiyisli emes yamasa waqıtı ótken.","audio_sent":"Audio jiberildi! 🎵","cancelled":"❌ Júklew biykar etildi.","cancel_started":"Júklew biykar etilip atır.","nothing_cancel":"Biykar etiletuǵın júklew joq."});
+TEXTS["uz"].update({"logo_on":"Logotipni YOQISH","logo_off":"Logotipni O‘CHIRISH","admin_title":"⚙️ Admin boshqaruv bo‘limi","on":"YOQILGAN ✅","off":"O‘CHIRILGAN ⛔","on_action":"Endi yuboriladigan videolarga logotip qo‘yiladi.","off_action":"Endi videolarga logotip qo‘yilmaydi; original video o‘zgartirilmasdan yuboriladi.","admin_explain":"YOQILGAN: logotip va bot reklamasi qo‘shiladi.\\nO‘CHIRILGAN: ikkalasi ham o‘chadi, video original holatda yuboriladi.\\n\\nQuyidagi tugmalardan tanlang.","logo_enabled":"Logotip yoqildi.","logo_disabled":"Logotip o‘chirildi.","admin_only":"Bu bo‘lim faqat admin uchun.","save_error":"Sozlamani saqlashda xatolik.","start_again":"⏳ Oldingi fayl yuklanmoqda. Tugashini kuting.","wait":"⏳ Oldingi fayl hali yuklanmoqda. Tugagach, yangi havola yuboring.","checking":"⏳ Post tekshirilmoqda...","bad_link":"Telegram postining to‘g‘ri havolasini yuboring.\\nMasalan: https://t.me/channel/123","no_media":"Bu havolada yuklab olish mumkin bo‘lgan media topilmadi.","audio_missing":"Audio topilmadi.","not_yours":"Bu so‘rov sizga tegishli emas yoki muddati o‘tgan.","audio_sent":"Audio yuborildi! 🎵","cancelled":"❌ Yuklash bekor qilindi.","cancel_started":"Yuklash bekor qilinmoqda.","nothing_cancel":"Bekor qilinadigan yuklash yo‘q."});
+TEXTS["ru"].update({"logo_on":"Включить логотип","logo_off":"Выключить логотип","admin_title":"⚙️ Панель администратора","on":"ВКЛЮЧЕНО ✅","off":"ВЫКЛЮЧЕНО ⛔","on_action":"На новые видео будет добавляться логотип.","off_action":"Логотип добавляться не будет; видео отправляется без изменений.","admin_explain":"ВКЛЮЧЕНО: добавляются логотип и реклама бота.\\nВЫКЛЮЧЕНО: оба отключены, видео отправляется оригинальным.\\n\\nВыберите действие ниже.","logo_enabled":"Логотип включён.","logo_disabled":"Логотип выключен.","admin_only":"Этот раздел доступен только администратору.","save_error":"Ошибка сохранения настройки.","start_again":"⏳ Предыдущий файл загружается. Дождитесь завершения.","wait":"⏳ Предыдущий файл ещё загружается. Отправьте новую ссылку после завершения.","checking":"⏳ Проверяю публикацию...","bad_link":"Отправьте корректную ссылку на публикацию Telegram.\\nНапример: https://t.me/channel/123","no_media":"По этой ссылке не найдено доступных для загрузки медиафайлов.","audio_missing":"Аудио не найдено.","not_yours":"Этот запрос не принадлежит вам или срок его действия истёк.","audio_sent":"Аудио отправлено! 🎵","cancelled":"❌ Загрузка отменена.","cancel_started":"Отменяю загрузку.","nothing_cancel":"Нет активной загрузки для отмены."});
+
 def load_user_languages():
     try:
         data = json.loads(LANGUAGES_PATH.read_text(encoding="utf-8"))
@@ -314,21 +318,10 @@ def admin_keyboard(user_id: int | None = None) -> InlineKeyboardMarkup:
     ])
 
 
-def admin_status_text() -> str:
-    state = "ASHIQ ✅" if watermark_enabled else "JAWIQ ⛔"
-    action = (
-        "Endi jiberilgen videolarǵa logotip basıladı."
-        if watermark_enabled
-        else "Endi jiberilgen videolarǵa logotip basılmaydı; original video ózgerissiz jiberiledi."
-    )
-    return (
-        "⚙️ Admin basqarıw bólimi\n\n"
-        f"Logo hám bot reklaması: {state}\n"
-        f"{action}\n\n"
-        "ASHIQ: logotip hám bot reklaması qosıladı.\n"
-        "JAWIQ: ekewi de óshirilip, video original túrinde jiberiledi.\n\n"
-        "Tómendegi túymeler arqalı tańlań."
-    )
+def admin_status_text(user_id: int | None = None) -> str:
+    state = tr(user_id, "on") if watermark_enabled else tr(user_id, "off")
+    action = tr(user_id, "on_action") if watermark_enabled else tr(user_id, "off_action")
+    return f"{tr(user_id, 'admin_title')}\\n\\n{state}\\n{action}\\n\\n{tr(user_id, 'admin_explain')}"
 
 
 async def set_watermark_setting(enabled: bool, callback: CallbackQuery) -> None:
