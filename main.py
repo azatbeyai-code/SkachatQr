@@ -9,7 +9,9 @@ from pathlib import Path
 from aiogram import Bot, Dispatcher, F
 from aiogram.exceptions import TelegramEntityTooLarge
 from aiogram.filters import CommandStart
-from aiogram.types import FSInputFile, Message
+from aiogram.enums import ChatAction
+from aiogram.types import Message
+from aiogram.types.input_file import InputFile
 from dotenv import load_dotenv
 from pyrogram import Client
 from pyrogram.errors import MessageEmpty, MessageIdInvalid, PeerIdInvalid
@@ -45,6 +47,48 @@ class FileTooLargeError(Exception):
     """The file exceeds the supported upload size."""
 
 
+def progress_bar(percent: float, width: int = 12) -> str:
+    filled = min(width, max(0, int(percent * width / 100)))
+    return "▰" * filled + "▱" * (width - filled)
+
+
+async def update_progress(status: Message, phase: str, current: int, total: int):
+    if not total:
+        return
+    percent = min(100, current * 100 / total)
+    text = (
+        f"{phase} ⏬\\n"
+        f"{progress_bar(percent)} {percent:.0f}%"
+    )
+    try:
+        await status.edit_text(text)
+    except Exception as exc:
+        # Telegram may reject an unchanged message; progress must continue regardless.
+        if "message is not modified" not in str(exc).lower():
+            logger.debug("Progress update skipped: %s", exc)
+
+
+class ProgressInputFile(InputFile):
+    """Stream a local file to the Bot API while reporting real upload progress."""
+
+    def __init__(self, path: Path, callback, filename: str):
+        super().__init__(filename=filename, chunk_size=64 * 1024)
+        self.path = path
+        self.callback = callback
+
+    async def read(self, bot):
+        total = self.path.stat().st_size
+        sent = 0
+        with self.path.open("rb") as file:
+            while True:
+                chunk = file.read(self.chunk_size)
+                if not chunk:
+                    break
+                sent += len(chunk)
+                await self.callback(sent, total)
+                yield chunk
+
+
 LINK_RE = re.compile(
     r"(?:https?://)?(?:www\.)?(?:t\.me|telegram\.me)/(?:s/)?"
     r"(?:(?:c/)(\d+)|(\w+))/(\d+)",
@@ -71,6 +115,7 @@ async def send_large_file_via_user_account(
     recipient_username: str | None,
     file_path: Path,
     is_video: bool,
+    progress_callback,
 ):
     """Send files above the hosted Bot API limit through the linked MTProto account."""
     recipient = f"@{recipient_username}" if recipient_username else recipient_id
@@ -81,12 +126,14 @@ async def send_large_file_via_user_account(
             video=str(file_path),
             caption="✅ Tayın!",
             supports_streaming=True,
+            progress=progress_callback,
         )
 
     return await user_client.send_document(
         chat_id=recipient,
         document=str(file_path),
         caption="✅ Tayın!",
+        progress=progress_callback,
     )
 
 
@@ -118,9 +165,20 @@ async def link_handler(message: Message):
             return
 
         with tempfile.TemporaryDirectory(prefix="skachatqr_") as temp_dir:
+            await update_progress(status, "📥 Fayl júklenip atır", 0, 100)
+            last_download_update = 0
+
+            async def download_progress(current, total, *_):
+                nonlocal last_download_update
+                percent = int(current * 100 / total) if total else 0
+                if percent >= last_download_update + 2 or current >= total:
+                    last_download_update = percent
+                    await update_progress(status, "📥 Fayl júklenip atır", current, total)
+
             downloaded = await user_client.download_media(
                 source_message,
                 file_name=f"{temp_dir}/",
+                progress=download_progress,
             )
             if not downloaded or not Path(downloaded).is_file():
                 raise RuntimeError("Media faylı júklenbedi.")
@@ -138,21 +196,46 @@ async def link_handler(message: Message):
                 )
 
             if file_size > BOT_UPLOAD_LIMIT:
-                await status.edit_text(
-                    "📤 Fayl 50 MB-dan úlken. Original sapasın saqlap, Telegram akkauntı arqalı jiberip atırman..."
-                )
-                await send_large_file_via_user_account(
-                    recipient_id=message.from_user.id,
-                    recipient_username=message.from_user.username,
-                    file_path=media_path,
-                    is_video=is_video,
-                )
+                await update_progress(status, "📤 Fayl jiberilip atır", 0, file_size)
+                action = ChatAction.UPLOAD_VIDEO if is_video else ChatAction.UPLOAD_DOCUMENT
+                action_task = asyncio.create_task(keep_chat_action(message.chat.id, action))
+                last_upload_update = 0
+
+                async def large_upload_progress(current, total, *_):
+                    nonlocal last_upload_update
+                    percent = int(current * 100 / total) if total else 0
+                    if percent >= last_upload_update + 2 or current >= total:
+                        last_upload_update = percent
+                        await update_progress(status, "📤 Fayl jiberilip atır", current, total)
+
+                try:
+                    await send_large_file_via_user_account(
+                        recipient_id=message.from_user.id,
+                        recipient_username=message.from_user.username,
+                        file_path=media_path,
+                        is_video=is_video,
+                        progress_callback=large_upload_progress,
+                    )
+                finally:
+                    action_task.cancel()
+                    await asyncio.gather(action_task, return_exceptions=True)
                 await status.edit_text(
                     "✅ Fayl jiberildi! Ol sizge baylanǵan Telegram akkauntı arqalı jetkizildi."
                 )
                 return
 
-            upload = FSInputFile(media_path, filename=media_path.name)
+            last_upload_update = 0
+
+            async def bot_upload_progress(current, total):
+                nonlocal last_upload_update
+                percent = int(current * 100 / total) if total else 0
+                if percent >= last_upload_update + 2 or current >= total:
+                    last_upload_update = percent
+                    await update_progress(status, "📤 Fayl jiberilip atır", current, total)
+
+            upload = ProgressInputFile(media_path, bot_upload_progress, media_path.name)
+            action = ChatAction.UPLOAD_VIDEO if is_video else ChatAction.UPLOAD_DOCUMENT
+            action_task = asyncio.create_task(keep_chat_action(message.chat.id, action))
             try:
                 if source_message.video:
                     await message.answer_video(upload, caption="✅ Tayın!")
@@ -176,11 +259,15 @@ async def link_handler(message: Message):
                     recipient_username=message.from_user.username,
                     file_path=media_path,
                     is_video=is_video,
+                    progress_callback=bot_upload_progress,
                 )
                 await status.edit_text(
                     "✅ Fayl jiberildi! Ol sizge baylanǵan Telegram akkauntı arqalı jetkizildi."
                 )
                 return
+            finally:
+                action_task.cancel()
+                await asyncio.gather(action_task, return_exceptions=True)
 
         await status.delete()
 
@@ -206,6 +293,17 @@ async def link_handler(message: Message):
                 )
             except Exception:
                 logger.exception("Adminǵa qátelik xabarın jiberiw múmkin bolmadı.")
+
+
+async def keep_chat_action(chat_id: int, action: ChatAction):
+    try:
+        while True:
+            await bot.send_chat_action(chat_id=chat_id, action=action)
+            await asyncio.sleep(4)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.debug("Chat action update stopped.", exc_info=True)
 
 
 async def main():
