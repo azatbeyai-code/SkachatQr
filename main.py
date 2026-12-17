@@ -57,7 +57,7 @@ async def update_progress(status: Message, phase: str, current: int, total: int)
         return
     percent = min(100, current * 100 / total)
     text = (
-        f"{phase} ⏬\\n"
+        f"{phase} ⏬\n"
         f"{progress_bar(percent)} {percent:.0f}%"
     )
     try:
