@@ -22,10 +22,7 @@ API_HASH = os.getenv("API_HASH", "").strip()
 SESSION_STRING = os.getenv("SESSION_STRING", "").strip()
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0") or 0)
 # A numeric channel ID can override this private invite link in FadeHost.
-ARCHIVE_CHANNEL = os.getenv(
-    "ARCHIVE_CHANNEL_ID",
-    "https://t.me/+Sk9qJ5FMT6kwMTNi",
-).strip()
+ARCHIVE_CHANNEL = os.getenv("ARCHIVE_CHANNEL_ID", "").strip() or "https://t.me/+Sk9qJ5FMT6kwMTNi"
 
 if not BOT_TOKEN or not API_ID or not API_HASH or not SESSION_STRING:
     raise RuntimeError("BOT_TOKEN, API_ID, API_HASH hám SESSION_STRING environment variables kerek.")
