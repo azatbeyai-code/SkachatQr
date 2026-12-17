@@ -14,7 +14,10 @@ import imageio_ffmpeg
 from aiogram import Bot, Dispatcher, F
 from aiogram.enums import ChatAction
 from aiogram.filters import Command, CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import (
+    BotCommand, BotCommandScopeChat, BotCommandScopeDefault,
+    CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message,
+)
 from dotenv import load_dotenv
 from pyrogram import Client, raw, utils
 from pyrogram.errors import MessageEmpty, MessageIdInvalid, PeerIdInvalid
@@ -438,6 +441,20 @@ async def main():
         logger.info("Telegram user client is ready.")
         archive_chat_id = await resolve_archive_channel()
         logger.info("Private archive channel resolved: %s", archive_chat_id)
+
+        # Show /admin only in the administrator's Telegram command menu.
+        await bot.set_my_commands(
+            [BotCommand(command="start", description="Botty baslaw")],
+            scope=BotCommandScopeDefault(),
+        )
+        if ADMIN_ID:
+            await bot.set_my_commands(
+                [
+                    BotCommand(command="start", description="Botty baslaw"),
+                    BotCommand(command="admin", description="Admin panel"),
+                ],
+                scope=BotCommandScopeChat(chat_id=ADMIN_ID),
+            )
 
         # Confirm the bot can read/copy posts from the private archive channel.
         me = await bot.get_me()
