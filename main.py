@@ -194,6 +194,8 @@ async def link_handler(message: Message):
 
             request_id = f"{message.chat.id}_{message.message_id}"
             caption = f"Buyırtpa ID: {request_id}"
+            # Preserve the source video exactly: do not run FFmpeg, add overlays, or re-encode.
+            # Upload the downloaded original bytes directly to Telegram.
             if source_message.video:
                 video = source_message.video
                 archived = await user_client.send_video(
