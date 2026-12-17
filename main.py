@@ -340,7 +340,8 @@ async def link_handler(message: Message):
                     await update_progress(status, progress_label, overall, 100)
 
             request_id = f"{message.chat.id}_{message.message_id}"
-            caption = "@SkachatQr_bot — tez hám qolay media júklew!"
+            archive_caption = f"Buyırtpa ID: {request_id}"
+            user_caption = "@SkachatQr_bot — tez hám qolay media júklew!"
             if video_media:
                 if watermark_enabled:
                     logger.info("Video watermark is ENABLED for request %s.", request_id)
@@ -355,7 +356,7 @@ async def link_handler(message: Message):
                 archived = await user_client.send_video(
                     archive_chat_id,
                     str(upload_path),
-                    caption=caption,
+                    caption=archive_caption,
                     width=video_width,
                     height=video_height,
                     duration=video_duration,
@@ -364,23 +365,23 @@ async def link_handler(message: Message):
                 )
             elif source_message.photo:
                 archived = await user_client.send_photo(
-                    archive_chat_id, str(media_path), caption=caption, progress=archive_progress
+                    archive_chat_id, str(media_path), caption=archive_caption, progress=archive_progress
                 )
             elif source_message.audio:
                 archived = await user_client.send_audio(
-                    archive_chat_id, str(media_path), caption=caption, progress=archive_progress
+                    archive_chat_id, str(media_path), caption=archive_caption, progress=archive_progress
                 )
             elif source_message.animation:
                 archived = await user_client.send_animation(
-                    archive_chat_id, str(media_path), caption=caption, progress=archive_progress
+                    archive_chat_id, str(media_path), caption=archive_caption, progress=archive_progress
                 )
             elif source_message.voice:
                 archived = await user_client.send_voice(
-                    archive_chat_id, str(media_path), caption=caption, progress=archive_progress
+                    archive_chat_id, str(media_path), caption=archive_caption, progress=archive_progress
                 )
             else:
                 archived = await user_client.send_document(
-                    archive_chat_id, str(media_path), caption=caption, progress=archive_progress
+                    archive_chat_id, str(media_path), caption=archive_caption, progress=archive_progress
                 )
 
             await update_progress(status, progress_label, 97, 100)
@@ -389,6 +390,7 @@ async def link_handler(message: Message):
                 chat_id=message.chat.id,
                 from_chat_id=archive_chat_id,
                 message_id=archived.id,
+                caption=user_caption,
             )
             await update_progress(status, progress_label, 100, 100)
         await status.delete()
