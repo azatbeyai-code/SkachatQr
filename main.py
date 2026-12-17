@@ -42,7 +42,7 @@ active_downloads: dict[int, asyncio.Task] = {}
 def cancel_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[[
-            InlineKeyboardButton(text="❌ Otmen", callback_data="cancel_download")
+            InlineKeyboardButton(text="❌ Отмена", callback_data="cancel_download")
         ]]
     )
 
