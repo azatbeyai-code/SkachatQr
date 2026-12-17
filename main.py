@@ -126,6 +126,9 @@ async def send_large_file_via_user_account(
     file_path: Path,
     is_video: bool,
     progress_callback,
+    video_width: int | None = None,
+    video_height: int | None = None,
+    video_duration: int | None = None,
 ):
     """Send files above the hosted Bot API limit through the linked MTProto account."""
     recipient = f"@{recipient_username}" if recipient_username else recipient_id
@@ -135,6 +138,9 @@ async def send_large_file_via_user_account(
             chat_id=recipient,
             video=str(file_path),
             caption="✅ Tayın!",
+            width=video_width,
+            height=video_height,
+            duration=video_duration,
             supports_streaming=True,
             progress=progress_callback,
         )
@@ -213,6 +219,9 @@ async def link_handler(message: Message):
             # be MKV, MOV, WEBM, etc.; keep those as documents to preserve the
             # original filename, extension, and container format.
             is_native_video = source_message.video is not None
+            video_width = source_message.video.width if is_native_video else None
+            video_height = source_message.video.height if is_native_video else None
+            video_duration = source_message.video.duration if is_native_video else None
             is_video = is_native_video or (
                 source_message.document is not None
                 and (source_message.document.mime_type or "").startswith("video/")
@@ -243,6 +252,9 @@ async def link_handler(message: Message):
                         file_path=media_path,
                         is_video=is_native_video,
                         progress_callback=large_upload_progress,
+                        video_width=video_width,
+                        video_height=video_height,
+                        video_duration=video_duration,
                     )
                 finally:
                     action_task.cancel()
@@ -266,7 +278,14 @@ async def link_handler(message: Message):
             action_task = asyncio.create_task(keep_chat_action(message.chat.id, action))
             try:
                 if source_message.video:
-                    await message.answer_video(upload, caption="✅ Tayın!")
+                    await message.answer_video(
+                        upload,
+                        caption="✅ Tayın!",
+                        duration=video_duration,
+                        width=video_width,
+                        height=video_height,
+                        supports_streaming=True,
+                    )
                 elif source_message.photo:
                     await message.answer_photo(upload, caption="✅ Tayın!")
                 elif source_message.audio:
@@ -288,6 +307,9 @@ async def link_handler(message: Message):
                     file_path=media_path,
                     is_video=is_native_video,
                     progress_callback=bot_upload_progress,
+                    video_width=video_width,
+                    video_height=video_height,
+                    video_duration=video_duration,
                 )
                 await status.edit_text(
                     "✅ Fayl jiberildi! Ol sizge baylanǵan Telegram akkauntı arqalı jetkizildi."
