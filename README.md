@@ -4,8 +4,9 @@ Telegram kanal jazbalarınıń siltemesi arqalı media alıwǵa arnalǵan bot.
 
 ## Múmkinshilikleri
 - Public kanal hám akkaunt qosılǵan jeke kanal post siltemelerin oqıw.
-- Video, foto, audio hám basqa media túrlerin bot chatınıń ózine qaytarıw.
-- Fayllardı Telegram Local Bot API arqalı 2,000 MB shekem bot atınan jiberiw.
+- Video, foto, audio hám basqa media túrlerin jeke arxiv kanalǵa saqlaw.
+- Arxiv kanalǵa júklengen media fayldı bot arqalı buyırtpashıǵa qayta jiberiw.
+- Júkleniw progressin kórsetiw.
 - Júkleniw progressin kórsetiw.
 - Qáteliklerdi paydalanıwshıǵa texnikalıq maǵlıwmatsız kórsetiw, adminǵa tolıq qátelik jiberiw.
 
@@ -24,12 +25,11 @@ Telegram kanal jazbalarınıń siltemesi arqalı media alıwǵa arnalǵan bot.
 | `API_HASH` | my.telegram.org saytındaǵı API HASH |
 | `SESSION_STRING` | Mediaǵa kiriw huqıqı bar Telegram akkaunt session string |
 | `ADMIN_ID` | Adminniń sanlı Telegram ID-si |
+| `ARCHIVE_CHANNEL_ID` | Jeke arxiv kanalınıń ID-si (mısalı, `-1001234567890`) |
 
-## Local Bot API haqqında
+## Media arxiv kanalı haqqında
 
-Docker image resmi Telegram Bot API serverin quradı hám Python bot penen bir konteynerde iske túsiredi. Bot API server `--local` rejiminde isleydi; fayllar 2,000 MB shekem **bot chatına** jiberiledi. Paydalanıwshılarǵa jeke akkaunt arqalı DM jiberiw kodı alıp taslanǵan.
-
-Birinshi iske qosılǵanda `start.sh` Telegram cloud Bot API-da `logOut` metodın bir márte shaqırıp, bot tokenin local serverge kóshir edi. Bul process tamam bolǵannan keyin bot тек local server arqalı polling jasaydı. `/data` saqlanıwı kerek; onı tazalaw migraciya belgisin joǵaltadı.
+Pyrogram user session media fayldı `ARCHIVE_CHANNEL_ID` arqalı kórsetilgen jeke kanalǵa júkleydi. Bot sol kanalǵa qosılıp, kanal postın `copy_message` arqalı buyırtpashıǵa bot atınan jiberedi. User akkauntı paydalanıwshılarǵa jeke xabar jiberiw ushın qollanılmaydı. Arxiv kanalǵa tek admin hám bot kirip, bot kanal postların kóre alıwı kerek.
 
 ## Telegram akkauntı haqqında
 
