@@ -408,7 +408,7 @@ async def handle_platform_link(message: Message, url: str):
                 if cookies_part_1 and cookies_part_2
                 else legacy_cookies_b64
             )
-            is_youtube_url = bool(re.search(r"(?:youtube\\.com|youtu\\.be)", url, re.IGNORECASE))
+            is_youtube_url = bool(re.search(r"(?:youtube\.com|youtu\.be)", url, re.IGNORECASE))
             logger.info(
                 "YouTube cookie env lengths: part1=%d, part2=%d, legacy=%d",
                 len(cookies_part_1), len(cookies_part_2), len(legacy_cookies_b64)
@@ -417,7 +417,7 @@ async def handle_platform_link(message: Message, url: str):
                 raise RuntimeError("YouTube cookies: FadeHost'ta BASE64_1 hám BASE64_2 ekewi de bolıwı kerek.")
             if cookies_b64:
                 cookie_bytes = base64.b64decode(cookies_b64, validate=True)
-                if cookie_bytes.startswith(b"\\xef\\xbb\\xbf"):
+                if cookie_bytes.startswith(b"\xef\xbb\xbf"):
                     cookie_bytes = cookie_bytes[3:]
                 if not cookie_bytes.startswith(b"# Netscape HTTP Cookie File"):
                     raise RuntimeError("YouTube cookies.txt Netscape formatında emes.")
@@ -429,7 +429,7 @@ async def handle_platform_link(message: Message, url: str):
                 ]
                 auth_cookie_names = {"SAPISID", "__Secure-1PSID", "__Secure-3PSID"}
                 found_auth_cookies = {
-                    line.split("\\t")[5]
+                    line.split("\t")[5]
                     for line in youtube_cookie_lines
                     if len(line.split("\\t")) >= 7
                 } & auth_cookie_names
