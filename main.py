@@ -525,7 +525,7 @@ async def handle_platform_link(message: Message, url: str):
             width = int(info.get("width") or 0)
             height = int(info.get("height") or 0)
             upload_path = media_path
-            promo = "@SkachatQr_bot — tez hám qolay media júklew!" if watermark_enabled else None
+            promo = tr(user_id, "promo") if watermark_enabled else None
             if watermark_enabled:
                 upload_path = await add_video_watermark(media_path, Path(temp_dir) / "watermarked_video.mp4", status, duration)
             await update_progress(status, "video", 88, 100)
