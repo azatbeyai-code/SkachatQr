@@ -398,19 +398,27 @@ async def handle_platform_link(message: Message, url: str):
                 "fragment_retries": 2,
                 "socket_timeout": 25,
             }
-            # Optional YouTube browser cookies, supplied as base64 in FadeHost secrets.
-            cookies_b64 = os.getenv("YOUTUBE_COOKIES_BASE64", "").strip()
+            # Optional YouTube cookies are split across two FadeHost variables
+            # to stay below the environment-variable length limit.
+            cookies_part_1 = os.getenv("YOUTUBE_COOKIES_BASE64_1", "").strip()
+            cookies_part_2 = os.getenv("YOUTUBE_COOKIES_BASE64_2", "").strip()
+            legacy_cookies_b64 = os.getenv("YOUTUBE_COOKIES_BASE64", "").strip()
+            cookies_b64 = (
+                cookies_part_1 + cookies_part_2
+                if cookies_part_1 and cookies_part_2
+                else legacy_cookies_b64
+            )
             if cookies_b64:
                 try:
                     cookie_bytes = base64.b64decode(cookies_b64, validate=True)
-                    if not cookie_bytes.startswith(b"# Netscape HTTP Cookie File") and b"\\t" not in cookie_bytes:
+                    if not cookie_bytes.startswith(b"# Netscape HTTP Cookie File"):
                         raise ValueError("Not a Netscape-format cookies.txt file")
                     cookies_path = Path(temp_dir) / "youtube_cookies.txt"
                     cookies_path.write_bytes(cookie_bytes)
                     options["cookiefile"] = str(cookies_path)
                     logger.info("YouTube cookies are configured for yt-dlp.")
                 except Exception:
-                    logger.exception("YOUTUBE_COOKIES_BASE64 is invalid; continuing without cookies.")
+                    logger.exception("Split YouTube cookies are invalid; continuing without cookies.")
             else:
                 logger.info("YouTube cookies are not configured; YouTube may reject automated requests.")
             def download():
