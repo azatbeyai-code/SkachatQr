@@ -218,9 +218,9 @@ async def admin_handler(message: Message):
         return
     state = "ASHIQ ✅" if watermark_enabled else "JAWIQ ⛔"
     await message.answer(
-        "⚙️ Admin basqarıw bólimi\\n\\n"
-        f"Videoǵa logo basıw: {state}\\n"
-        "JAWIQ bolsa video original sapasında, qayta kodlanbay jiberiledi.\\n"
+        "⚙️ Admin basqarıw bólimi\n\n"
+        f"Videoǵa logo basıw: {state}\n"
+        "JAWIQ bolsa video original sapasında, qayta kodlanbay jiberiledi.\n"
         "ASHIQ bolsa logotip qoyıladı; qayta kodlaw sapada azǵana ózgeris keltiriwi múmkin.",
         reply_markup=admin_keyboard(),
     )
@@ -242,9 +242,9 @@ async def admin_toggle_watermark_handler(callback: CallbackQuery):
         return
     state = "ASHIQ ✅" if watermark_enabled else "JAWIQ ⛔"
     await callback.message.edit_text(
-        "⚙️ Admin basqarıw bólimi\\n\\n"
-        f"Videoǵa logo basıw: {state}\\n"
-        "JAWIQ bolsa video original sapasında, qayta kodlanbay jiberiledi.\\n"
+        "⚙️ Admin basqarıw bólimi\n\n"
+        f"Videoǵa logo basıw: {state}\n"
+        "JAWIQ bolsa video original sapasında, qayta kodlanbay jiberiledi.\n"
         "ASHIQ bolsa logotip qoyıladı; qayta kodlaw sapada azǵana ózgeris keltiriwi múmkin.",
         reply_markup=admin_keyboard(),
     )
