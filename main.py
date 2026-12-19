@@ -1037,7 +1037,6 @@ async def handle_platform_link(message: Message, url: str):
             )
             await update_progress(status, "video", 100, 100)
             # The optional actions now live in the persistent Telegram menu.
-            remember_last_video_request(user_id, archived.id)
         await status.delete()
     except asyncio.CancelledError:
         try:
@@ -1535,7 +1534,6 @@ async def link_handler(message: Message):
             # The last archived video is used by the three persistent menu actions.
             if video_media:
                 remember_last_video_request(user_id, archived.id)
-                await offer_song_recognition(message, user_id, archived.id)
 
         await status.delete()
 
