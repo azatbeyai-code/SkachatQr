@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import hashlib
 import logging
 import json
 import os
@@ -263,61 +264,139 @@ active_downloads: dict[int, asyncio.Task] = {}
 pending_audio_requests: dict[int, int] = {}  # archive audio message ID -> requesting user ID
 pending_video_note_requests: dict[int, int] = {}  # archive video message ID -> requesting user ID
 pending_song_choices: dict[tuple[int, int], list[dict]] = {}
+active_menu_actions: dict[int, str] = {}
+error_report_groups: dict[tuple[int, str], dict] = {}
+error_report_locks: dict[tuple[int, str], asyncio.Lock] = {}
 PLATFORM_URL_RE = re.compile(r"https?://(?:www\.)?(?:youtube\.com|youtu\.be|m\.youtube\.com|instagram\.com|tiktok\.com|vm\.tiktok\.com|vt\.tiktok\.com)/[^\s]+", re.IGNORECASE)
 
 
 
-async def report_error_to_archive(service: str, message: Message, error_text: str) -> None:
-    """Send a plain, directly copyable traceback to the private archive channel."""
+async def report_error_to_archive(
+    service: str,
+    message: Message,
+    error_text: str,
+    user_id_override: int | None = None,
+) -> None:
+    """Group duplicate failures per user/service and keep each unique traceback copyable."""
     if not archive_chat_id:
         logger.error("Cannot archive error report: archive channel is unavailable. %s", error_text)
         return
 
     user = message.from_user
-    user_name = user.full_name if user else "Unknown"
-    user_id = user.id if user else message.chat.id
-    username = f"@{user.username}" if user and user.username else "joq"
+    user_id = user_id_override or (user.id if user else message.chat.id)
+    user_name = user.full_name if user and user_id_override is None else f"User {user_id}"
+    username = f"@{user.username}" if user and user.username and user_id_override is None else "joq"
     request_text = (message.text or message.caption or "Media/tekst joq").strip()
-    header = (
-        "🚨 BOT QÁTЕLIGI\n"
-        f"Xızmet: {service}\n"
-        f"Paydalanıwshı: {user_name} ({username})\n"
-        f"User ID: {user_id}\n"
-        f"Chat ID: {message.chat.id}\n"
-        f"Buyırtpa ID: {message.chat.id}_{message.message_id}\n"
-        f"Soraw: {request_text[:500]}\n\n"
-        "TOlıq texnikalıq qátelik / TRACEBACK:\n"
-    )
-    full_text = header + (error_text or "Qátelik maǵlıwmatı joq.")
-    # Keep traceback as ordinary Telegram text: no HTML, Markdown or code fences.
-    # Split at line boundaries so each archive message remains easy to copy.
-    chunks = []
-    current = ""
-    for line in full_text.splitlines(keepends=True):
-        while len(line) > 3900:
-            if current:
-                chunks.append(current)
-                current = ""
-            chunks.append(line[:3900])
-            line = line[3900:]
-        if len(current) + len(line) > 3900:
-            if current:
-                chunks.append(current)
-            current = line
-        else:
-            current += line
-    if current:
-        chunks.append(current)
-    try:
-        for chunk in chunks:
-            await bot.send_message(
-                chat_id=archive_chat_id,
-                text=chunk,
-                parse_mode=None,
-                disable_web_page_preview=True,
-            )
-    except Exception:
-        logger.exception("Qátelikti arxiv kanalına jiberiw múmkin bolmadı.")
+    request_id = f"{message.chat.id}_{message.message_id}"
+    key = (user_id, service)
+    lock = error_report_locks.setdefault(key, asyncio.Lock())
+    traceback_text = (error_text or "Qátelik maǵlıwmatı joq.").strip()
+    signature = hashlib.sha256(traceback_text.encode("utf-8", errors="replace")).hexdigest()
+
+    def header_text(group: dict) -> str:
+        repeats = sum(max(0, item["count"] - 1) for item in group["errors"].values())
+        return (
+            "🚨 BOT QÁTЕLIGI — JÍYNALǴAN ESAP\n"
+            f"Xızmet: {service}\n"
+            f"Paydalanıwshı: {user_name} ({username})\n"
+            f"User ID: {user_id}\n"
+            f"Chat ID: {message.chat.id}\n"
+            f"Sońǵı buyırtpa ID: {request_id}\n"
+            f"Sońǵı soraw: {request_text[:350]}\n"
+            f"Ózgeshe qátelikler: {len(group['errors'])}\n"
+            f"Qaytalaniwlar: {repeats}\n"
+            "Tolıq TRACEBACK xabarları tómende berilgen."
+        )
+
+    def split_trace(value: str, limit: int = 3700) -> list[str]:
+        chunks: list[str] = []
+        current = ""
+        for line in value.splitlines(keepends=True):
+            while len(line) > limit:
+                if current:
+                    chunks.append(current)
+                    current = ""
+                chunks.append(line[:limit])
+                line = line[limit:]
+            if len(current) + len(line) > limit:
+                if current:
+                    chunks.append(current)
+                current = line
+            else:
+                current += line
+        if current:
+            chunks.append(current)
+        return chunks or ["Qátelik maǵlıwmatı joq."]
+
+    async with lock:
+        now = asyncio.get_running_loop().time()
+        group = error_report_groups.get(key)
+        if group and now - group["created_at"] > 6 * 60 * 60:
+            group = None
+        if group is None:
+            group = {"created_at": now, "errors": {}, "header_message_id": None}
+            error_report_groups[key] = group
+
+        known_error = group["errors"].get(signature)
+        if known_error:
+            known_error["count"] += 1
+            if group["header_message_id"]:
+                try:
+                    await bot.edit_message_text(
+                        chat_id=archive_chat_id,
+                        message_id=group["header_message_id"],
+                        text=header_text(group),
+                        parse_mode=None,
+                        disable_web_page_preview=True,
+                    )
+                except TelegramBadRequest:
+                    logger.debug("Grouped error summary is no longer editable.")
+            return
+
+        group["errors"][signature] = {"count": 1}
+        try:
+            if not group["header_message_id"]:
+                header = await bot.send_message(
+                    chat_id=archive_chat_id,
+                    text=header_text(group),
+                    parse_mode=None,
+                    disable_web_page_preview=True,
+                )
+                group["header_message_id"] = header.message_id
+            else:
+                try:
+                    await bot.edit_message_text(
+                        chat_id=archive_chat_id,
+                        message_id=group["header_message_id"],
+                        text=header_text(group),
+                        parse_mode=None,
+                        disable_web_page_preview=True,
+                    )
+                except TelegramBadRequest:
+                    header = await bot.send_message(
+                        chat_id=archive_chat_id,
+                        text=header_text(group),
+                        parse_mode=None,
+                        disable_web_page_preview=True,
+                    )
+                    group["header_message_id"] = header.message_id
+
+            error_number = len(group["errors"])
+            for index, chunk in enumerate(split_trace(traceback_text), start=1):
+                prefix = f"TRACEBACK #{error_number} | {service}\n"
+                if index > 1:
+                    prefix = f"TRACEBACK #{error_number} — DAWAMI {index}\n"
+                await bot.send_message(
+                    chat_id=archive_chat_id,
+                    text=prefix + chunk,
+                    parse_mode=None,
+                    disable_web_page_preview=True,
+                    reply_to_message_id=group["header_message_id"],
+                    allow_sending_without_reply=True,
+                )
+        except Exception:
+            logger.exception("Qátelikti arxiv kanalına toparlap jiberiw múmkin bolmadı.")
+            logger.error("Original traceback for %s: %s", service, traceback_text)
 
 
 async def safe_delete_message(message: Message | None) -> bool:
@@ -328,8 +407,9 @@ async def safe_delete_message(message: Message | None) -> bool:
         await message.delete()
         return True
     except TelegramBadRequest as exc:
-        if "message to delete not found" in str(exc).lower():
-            logger.debug("Message %s was already absent; skipping delete.", message.message_id)
+        detail = str(exc).lower()
+        if "message to delete not found" in detail or "message can't be deleted" in detail:
+            logger.debug("Message %s was already absent or cannot be deleted; skipping.", message.message_id)
             return False
         raise
 
@@ -806,7 +886,7 @@ async def audio_yes_handler(callback: CallbackQuery):
                 await safe_delete_message(callback.message)
             except Exception:
                 logger.debug("Could not remove failed audio prompt.", exc_info=True)
-            await report_error_to_archive("Videodan audio jiberiw", callback.message, error)
+            await report_error_to_archive("Audio jiberiw", callback.message, error, callback.from_user.id)
         await callback.answer()
 
 
@@ -885,7 +965,7 @@ async def video_note_yes_handler(callback: CallbackQuery):
                 await safe_delete_message(callback.message)
             except Exception:
                 logger.debug("Could not remove failed video-note prompt.", exc_info=True)
-            await report_error_to_archive("Dumalaw video jiberiw", callback.message, error)
+            await report_error_to_archive("Video xabar jiberiw", callback.message, error, callback.from_user.id)
         await callback.answer()
 
 
@@ -936,8 +1016,13 @@ async def song_pick_handler(callback: CallbackQuery):
         await callback.answer()
         return
     user_id = callback.from_user.id
+    if user_id in active_menu_actions or user_id in active_downloads:
+        await callback.answer()
+        return
+    active_menu_actions[user_id] = "song_download"
     choices = pending_song_choices.get((user_id, video_message_id), [])
     if index < 0 or index >= len(choices):
+        active_menu_actions.pop(user_id, None)
         await callback.answer(tr(user_id, "not_yours"), show_alert=True)
         return
 
@@ -983,7 +1068,7 @@ async def song_pick_handler(callback: CallbackQuery):
             )
 
         pending_song_choices.pop((user_id, video_message_id), None)
-        await prompt.delete()
+        await safe_delete_message(prompt)
         await callback.message.answer(tr(user_id, "song_sent"))
     except Exception:
         error = traceback.format_exc()
@@ -993,7 +1078,9 @@ async def song_pick_handler(callback: CallbackQuery):
             await prompt.delete()
         except Exception:
             pass
-        await report_error_to_archive("Tańlanǵan qosıqtı júklew", prompt, error)
+        await report_error_to_archive("Audio izlew hám júklew", prompt, error, user_id)
+    finally:
+        active_menu_actions.pop(user_id, None)
 
 
 @dp.callback_query(F.data == "cancel_download")
@@ -1019,7 +1106,7 @@ async def handle_platform_link(message: Message, url: str):
     try:
         if not archive_chat_id:
             logger.error("Platform media request received but private archive channel is unavailable.")
-            await status.delete()
+            await safe_delete_message(status)
             return
         with tempfile.TemporaryDirectory(prefix="skachatqr_platform_") as temp_dir:
             loop = asyncio.get_running_loop()
@@ -1119,7 +1206,7 @@ async def handle_platform_link(message: Message, url: str):
             await status.delete()
         except Exception:
             logger.debug("Could not remove failed platform progress message.", exc_info=True)
-        await report_error_to_archive("Instagram / TikTok / YouTube", message, error)
+        await report_error_to_archive("Instagram / TikTok / YouTube", message, error, user_id)
     finally:
         chat_action_task.cancel()
         try:
@@ -1277,7 +1364,7 @@ async def handle_super_download_link(message: Message, url: str):
             await status.delete()
         except Exception:
             logger.debug("Could not remove failed Super Download progress message.", exc_info=True)
-        await report_error_to_archive("Super Download", message, error)
+        await report_error_to_archive("Super Download", message, error, user_id)
     finally:
         chat_action_task.cancel()
         try:
@@ -1382,7 +1469,7 @@ async def menu_song_search(message: Message) -> None:
             await status.delete()
         except Exception:
             pass
-        await report_error_to_archive("Shazam qosıq anıqlaw", message, error)
+        await report_error_to_archive("Audio izlew / Shazam", message, error, user_id)
 
 
 async def menu_audio_download(message: Message) -> None:
@@ -1423,7 +1510,7 @@ async def menu_audio_download(message: Message) -> None:
             await safe_delete_message(status)
         except Exception:
             pass
-        await report_error_to_archive("Videodan MP3 júklew", message, error)
+        await report_error_to_archive("Audio skachat", message, error, user_id)
 
 
 async def menu_video_note(message: Message) -> None:
@@ -1470,7 +1557,9 @@ async def menu_video_note(message: Message) -> None:
             await safe_delete_message(status)
         except Exception:
             pass
-        await report_error_to_archive("Video xabar tayarlaw", message, error)
+        await report_error_to_archive("Video xabar tayarlaw", message, error, user_id)
+    finally:
+        active_menu_actions.pop(user_id, None)
 
 
 @dp.message(lambda message: bool(message.text) and message.text in MENU_BUTTON_TEXTS)
@@ -1484,12 +1573,23 @@ async def main_menu_button_handler(message: Message):
             + ("\n\n📢 " + tr(user_id, "promo") if watermark_enabled else ""),
             reply_markup=main_menu_keyboard(user_id),
         )
-    elif text == tr(user_id, "menu_song"):
-        await menu_song_search(message)
-    elif text == tr(user_id, "menu_video_note"):
-        await menu_video_note(message)
-    elif text == tr(user_id, "menu_audio_download"):
-        await menu_audio_download(message)
+    elif text in {
+        tr(user_id, "menu_song"),
+        tr(user_id, "menu_video_note"),
+        tr(user_id, "menu_audio_download"),
+    }:
+        if user_id in active_menu_actions or user_id in active_downloads:
+            return
+        active_menu_actions[user_id] = text
+        try:
+            if text == tr(user_id, "menu_song"):
+                await menu_song_search(message)
+            elif text == tr(user_id, "menu_video_note"):
+                await menu_video_note(message)
+            else:
+                await menu_audio_download(message)
+        finally:
+            active_menu_actions.pop(user_id, None)
 
 
 @dp.message(F.text)
@@ -1649,7 +1749,7 @@ async def link_handler(message: Message):
             await status.delete()
         except Exception:
             logger.debug("Could not remove failed Telegram progress message.", exc_info=True)
-        await report_error_to_archive("Telegram media júklew", message, error)
+        await report_error_to_archive("Telegram media júklew", message, error, user_id)
     finally:
         chat_action_task.cancel()
         try:
