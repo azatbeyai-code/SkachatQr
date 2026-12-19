@@ -1402,28 +1402,41 @@ async def menu_song_search(message: Message) -> None:
             video_path = await user_client.download_media(archived_video, file_name=f"{temp_dir}/")
             if not video_path or not Path(video_path).is_file():
                 raise RuntimeError("Could not download archived video for song recognition.")
-            audio_path = Path(temp_dir) / "recognition_audio.mp3"
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-            extract_cmd = [
-                ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-                "-i", str(video_path), "-vn", "-map", "0:a:0",
-                "-t", "12", "-ac", "1", "-ar", "44100",
-                "-codec:a", "libmp3lame", "-q:a", "3", str(audio_path),
-            ]
-            process = await asyncio.create_subprocess_exec(
-                *extract_cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-            )
-            _, extract_error = await process.communicate()
-            if process.returncode != 0 or not audio_path.is_file() or not audio_path.stat().st_size:
-                raise RuntimeError(
-                    "Could not extract the 12-second Shazam sample: "
-                    + extract_error.decode("utf-8", errors="replace")[-1500:]
-                )
+            source_video = getattr(archived_video, "video", None)
+            source_duration = float(getattr(source_video, "duration", 0) or 0)
+            sample_offsets = [0.0]
+            if source_duration > 24:
+                sample_offsets.append(max(0.0, (source_duration - 12) / 2))
+            if source_duration > 36:
+                sample_offsets.append(max(0.0, source_duration - 12))
+            sample_offsets = list(dict.fromkeys(round(value, 2) for value in sample_offsets))
+            track = None
             async with Shazam() as shazam:
-                recognition = await shazam.recognize(str(audio_path))
-            track = getattr(recognition, "track", None)
-            if track is None and isinstance(recognition, dict):
-                track = recognition.get("track")
+                for sample_index, offset in enumerate(sample_offsets, start=1):
+                    audio_path = Path(temp_dir) / f"recognition_{sample_index}.mp3"
+                    extract_cmd = [
+                        ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+                        "-ss", str(offset), "-i", str(video_path),
+                        "-vn", "-map", "0:a:0", "-t", "12",
+                        "-ac", "1", "-ar", "44100",
+                        "-codec:a", "libmp3lame", "-q:a", "3", str(audio_path),
+                    ]
+                    process = await asyncio.create_subprocess_exec(
+                        *extract_cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                    )
+                    _, extract_error = await process.communicate()
+                    if process.returncode != 0 or not audio_path.is_file() or not audio_path.stat().st_size:
+                        raise RuntimeError(
+                            f"Could not extract Shazam sample at {offset:.2f}s: "
+                            + extract_error.decode("utf-8", errors="replace")[-1500:]
+                        )
+                    recognition = await shazam.recognize(str(audio_path))
+                    track = getattr(recognition, "track", None)
+                    if track is None and isinstance(recognition, dict):
+                        track = recognition.get("track")
+                    if track:
+                        break
             if not track:
                 await status.edit_text(tr(user_id, "song_not_found"))
                 return
