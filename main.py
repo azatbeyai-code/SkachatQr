@@ -160,11 +160,14 @@ last_video_requests = load_last_video_requests()
 def remember_last_video_request(user_id: int, archive_message_id: int) -> None:
     last_video_requests[user_id] = archive_message_id
     temporary_path = LAST_VIDEOS_PATH.with_suffix(".json.tmp")
-    temporary_path.write_text(
-        json.dumps({str(key): value for key, value in last_video_requests.items()}, indent=2),
-        encoding="utf-8",
-    )
-    temporary_path.replace(LAST_VIDEOS_PATH)
+    try:
+        temporary_path.write_text(
+            json.dumps({str(key): value for key, value in last_video_requests.items()}, indent=2),
+            encoding="utf-8",
+        )
+        temporary_path.replace(LAST_VIDEOS_PATH)
+    except OSError:
+        logger.exception("Could not persist last video for user %s; keeping it in memory.", user_id)
 
 
 
@@ -421,33 +424,35 @@ async def add_video_watermark(source: Path, output: Path, status: Message, durat
 
 
 async def make_iphone_compatible_video(source: Path, output: Path) -> Path:
-    """Create a Photos-compatible MP4 while preserving the full frame and resolution.
+    """Keep the original codecs and container; only remux common iPhone containers.
 
-    H.264 video, AAC audio, yuv420p and fast-start metadata are broadly supported
-    by iOS Photos. CRF 16 keeps quality high; no crop or scaling is applied.
+    No video/audio re-encoding, resizing, cropping or quality loss is performed.
+    Formats outside MP4/MOV/M4V are passed through unchanged.
     """
+    source_suffix = source.suffix.lower()
+    if source_suffix not in {".mp4", ".mov", ".m4v"}:
+        return source
+
+    target = output.with_suffix(source_suffix)
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     cmd = [
         ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
         "-i", str(source),
         "-map", "0:v:0", "-map", "0:a?",
-        "-map_metadata", "0",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
-        "-profile:v", "high", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k",
-        "-movflags", "+faststart",
-        str(output),
+        "-map_metadata", "0", "-c", "copy", "-movflags", "+faststart",
+        str(target),
     ]
     result = await asyncio.create_subprocess_exec(
         *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
     )
     _, error = await result.communicate()
-    if result.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
-        raise RuntimeError(
-            "iPhone-compatible MP4 conversion failed: "
-            + error.decode("utf-8", errors="replace")[-2500:]
+    if result.returncode != 0 or not target.is_file() or target.stat().st_size == 0:
+        logger.warning(
+            "Could not remux %s without re-encoding; preserving original file. FFmpeg: %s",
+            source.name, error.decode("utf-8", errors="replace")[-1000:],
         )
-    return output
+        return source
+    return target
 
 LINK_RE = re.compile(
     r"(?:https?://)?(?:www\.)?(?:t\.me|telegram\.me)/(?:s/)?"
@@ -977,6 +982,7 @@ async def handle_platform_link(message: Message, url: str):
     task = asyncio.current_task()
     active_downloads[user_id] = task
     status = await message.answer(tr(user_id, "platform_status"), reply_markup=cancel_keyboard(user_id))
+    chat_action_task = asyncio.create_task(keep_chat_action(message.chat.id, ChatAction.TYPING))
     try:
         if not archive_chat_id:
             logger.error("Platform media request received but private archive channel is unavailable.")
@@ -1053,6 +1059,11 @@ async def handle_platform_link(message: Message, url: str):
             logger.debug("Could not remove failed platform progress message.", exc_info=True)
         await report_error_to_archive("Instagram / TikTok / YouTube", message, error)
     finally:
+        chat_action_task.cancel()
+        try:
+            await chat_action_task
+        except asyncio.CancelledError:
+            pass
         if active_downloads.get(user_id) is task:
             active_downloads.pop(user_id, None)
 
@@ -1066,6 +1077,7 @@ async def handle_super_download_link(message: Message, url: str):
         tr(user_id, "super_start"),
         reply_markup=cancel_keyboard(user_id),
     )
+    chat_action_task = asyncio.create_task(keep_chat_action(message.chat.id, ChatAction.TYPING))
     try:
         if not archive_chat_id:
             logger.error("Super Download requested but private archive channel is unavailable.")
@@ -1199,6 +1211,11 @@ async def handle_super_download_link(message: Message, url: str):
             logger.debug("Could not remove failed Super Download progress message.", exc_info=True)
         await report_error_to_archive("Super Download", message, error)
     finally:
+        chat_action_task.cancel()
+        try:
+            await chat_action_task
+        except asyncio.CancelledError:
+            pass
         if active_downloads.get(user_id) is task:
             active_downloads.pop(user_id, None)
 
@@ -1425,6 +1442,7 @@ async def link_handler(message: Message):
     current_task = asyncio.current_task()
     active_downloads[user_id] = current_task
     status = await message.answer(tr(user_id, "checking"), reply_markup=cancel_keyboard(user_id))
+    chat_action_task = asyncio.create_task(keep_chat_action(message.chat.id, ChatAction.TYPING))
 
     try:
         source_message = await user_client.get_messages(source_chat_id, source_message_id)
@@ -1552,6 +1570,11 @@ async def link_handler(message: Message):
             logger.debug("Could not remove failed Telegram progress message.", exc_info=True)
         await report_error_to_archive("Telegram media júklew", message, error)
     finally:
+        chat_action_task.cancel()
+        try:
+            await chat_action_task
+        except asyncio.CancelledError:
+            pass
         if active_downloads.get(user_id) is current_task:
             active_downloads.pop(user_id, None)
 
