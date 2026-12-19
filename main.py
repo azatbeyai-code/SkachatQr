@@ -956,7 +956,6 @@ async def handle_platform_link(message: Message, url: str):
             ]])
             await message.answer(tr(user_id, "video_note_prompt"), reply_markup=video_note_keyboard)
             await offer_song_recognition(message, user_id, archived.id)
-                await offer_song_recognition(message, user_id, archived.id)
         await status.delete()
     except asyncio.CancelledError:
         try:
@@ -1101,6 +1100,8 @@ async def handle_super_download_link(message: Message, url: str):
                     message_id=archived.id,
                     caption=promo,
                 )
+                if is_video:
+                    await offer_song_recognition(message, user_id, archived.id)
             await update_progress(status, "super_progress", 100, 100)
         await status.delete()
     except asyncio.CancelledError:
@@ -1279,6 +1280,7 @@ async def link_handler(message: Message):
                     InlineKeyboardButton(text=tr(user_id, "video_note_no"), callback_data=f"video_note_no:{archived.id}"),
                 ]])
                 await message.answer(tr(user_id, "video_note_prompt"), reply_markup=video_note_keyboard)
+                await offer_song_recognition(message, user_id, archived.id)
 
         await status.delete()
 
