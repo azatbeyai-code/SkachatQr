@@ -259,7 +259,7 @@ PLATFORM_URL_RE = re.compile(r"https?://(?:www\.)?(?:youtube\.com|youtu\.be|m\.y
 
 
 async def report_error_to_archive(service: str, message: Message, error_text: str) -> None:
-    """Send complete technical error details to the private archive channel."""
+    """Send a plain, directly copyable traceback to the private archive channel."""
     if not archive_chat_id:
         logger.error("Cannot archive error report: archive channel is unavailable. %s", error_text)
         return
@@ -280,13 +280,131 @@ async def report_error_to_archive(service: str, message: Message, error_text: st
         "TOlıq texnikalıq qátelik / TRACEBACK:\n"
     )
     full_text = header + (error_text or "Qátelik maǵlıwmatı joq.")
-    # Telegram message limit is 4096 characters. Split without losing traceback.
-    chunks = [full_text[i:i + 3900] for i in range(0, len(full_text), 3900)]
+    # Keep traceback as ordinary Telegram text: no HTML, Markdown or code fences.
+    # Split at line boundaries so each archive message remains easy to copy.
+    chunks = []
+    current = ""
+    for line in full_text.splitlines(keepends=True):
+        while len(line) > 3900:
+            if current:
+                chunks.append(current)
+                current = ""
+            chunks.append(line[:3900])
+            line = line[3900:]
+        if len(current) + len(line) > 3900:
+            if current:
+                chunks.append(current)
+            current = line
+        else:
+            current += line
+    if current:
+        chunks.append(current)
     try:
         for chunk in chunks:
-            await bot.send_message(chat_id=archive_chat_id, text=chunk)
+            await bot.send_message(
+                chat_id=archive_chat_id,
+                text=chunk,
+                parse_mode=None,
+                disable_web_page_preview=True,
+            )
     except Exception:
         logger.exception("Qátelikti arxiv kanalına jiberiw múmkin bolmadı.")
+
+
+async def safe_delete_message(message: Message | None) -> bool:
+    """Delete a bot message without treating an already-missing message as an error."""
+    if message is None:
+        return False
+    try:
+        await message.delete()
+        return True
+    except TelegramBadRequest as exc:
+        if "message to delete not found" in str(exc).lower():
+            logger.debug("Message %s was already absent; skipping delete.", message.message_id)
+            return False
+        raise
+
+
+def format_clock(seconds: float) -> str:
+    value = max(0, int(seconds))
+    return f"{value // 60:02d}:{value % 60:02d}"
+
+
+async def run_ffmpeg_with_progress(
+    command: list[str],
+    status: Message,
+    total_duration: float,
+    user_id: int,
+) -> None:
+    """Run FFmpeg and show percentage, processed duration and estimated time left."""
+    command = command[:-1] + ["-progress", "pipe:1", "-nostats", command[-1]]
+    process = await asyncio.create_subprocess_exec(
+        *command,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    stderr_task = asyncio.create_task(process.stderr.read())
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+    last_edit = 0.0
+    processed_seconds = 0.0
+    try:
+        while True:
+            raw_line = await process.stdout.readline()
+            if not raw_line:
+                break
+            line = raw_line.decode("utf-8", errors="replace").strip()
+            if line.startswith("out_time_us=") or line.startswith("out_time_ms="):
+                try:
+                    processed_seconds = max(0.0, int(line.split("=", 1)[1]) / 1_000_000)
+                except ValueError:
+                    continue
+                now = loop.time()
+                percent = min(99, int(processed_seconds * 100 / max(total_duration, 1)))
+                if now - last_edit >= 1.0 or percent >= 99:
+                    elapsed = max(0.1, now - started)
+                    speed = processed_seconds / elapsed if processed_seconds > 0 else 0
+                    remaining = (
+                        max(0.0, total_duration - processed_seconds) / speed
+                        if speed > 0 else 0
+                    )
+                    text = (
+                        f"🎥 Video xabar tayarlanıp atır...\n"
+                        f"{progress_bar(percent)} {percent}%\n"
+                        f"{format_clock(processed_seconds)} / {format_clock(total_duration)}"
+                        f"  •  Qalıwı: ~{format_clock(remaining)}"
+                    )
+                    try:
+                        await status.edit_text(text, reply_markup=None)
+                    except TelegramBadRequest as exc:
+                        if "message is not modified" not in str(exc).lower():
+                            logger.debug("Video-note progress edit skipped: %s", exc)
+                    last_edit = now
+        return_code = await process.wait()
+        stderr = await stderr_task
+        if return_code != 0:
+            raise RuntimeError(
+                "FFmpeg video-note conversion failed: "
+                + stderr.decode("utf-8", errors="replace")[-2000:]
+            )
+    except asyncio.CancelledError:
+        if process.returncode is None:
+            process.kill()
+            await process.wait()
+        if not stderr_task.done():
+            stderr_task.cancel()
+        raise
+    if not status:
+        return
+    try:
+        await status.edit_text(
+            f"🎥 Video xabar tayarlanıp atır...\n{progress_bar(100)} 100%\n"
+            f"{format_clock(total_duration)} / {format_clock(total_duration)}  •  Tayyar!",
+            reply_markup=None,
+        )
+    except TelegramBadRequest as exc:
+        if "message is not modified" not in str(exc).lower():
+            logger.debug("Could not show completed video-note progress: %s", exc)
 
 def cancel_keyboard(user_id: int | None = None) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[
@@ -647,7 +765,7 @@ async def audio_yes_handler(callback: CallbackQuery):
                 title="Extracted audio",
             )
         pending_audio_requests.pop(video_message_id, None)
-        await callback.message.delete()
+        await safe_delete_message(callback.message)
         await callback.answer(tr(callback.from_user.id, "audio_sent"))
     except Exception:
         error = traceback.format_exc()
@@ -673,7 +791,7 @@ async def audio_no_handler(callback: CallbackQuery):
         await callback.answer(tr(callback.from_user.id, "not_yours"), show_alert=True)
         return
     pending_audio_requests.pop(audio_message_id, None)
-    await callback.message.delete()
+    await safe_delete_message(callback.message)
     await callback.answer()
 
 
@@ -700,6 +818,8 @@ async def video_note_yes_handler(callback: CallbackQuery):
 
             note_path = Path(temp_dir) / "video_note.mp4"
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            source_duration = float(getattr(video_media, "duration", 0) or 60)
+            note_duration = min(source_duration, 60.0)
             note_cmd = [
                 ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
                 "-i", str(video_path),
@@ -708,12 +828,9 @@ async def video_note_yes_handler(callback: CallbackQuery):
                 "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
                 "-movflags", "+faststart", str(note_path),
             ]
-            process = await asyncio.create_subprocess_exec(
-                *note_cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-            )
-            _, note_error = await process.communicate()
-            if process.returncode != 0 or not note_path.is_file() or not note_path.stat().st_size:
-                raise RuntimeError("Video-note conversion failed: " + note_error.decode("utf-8", errors="replace")[-2000:])
+            await run_ffmpeg_with_progress(note_cmd, callback.message, note_duration, callback.from_user.id)
+            if not note_path.is_file() or not note_path.stat().st_size:
+                raise RuntimeError("Video-note conversion produced no output file.")
 
             await bot.send_video_note(
                 chat_id=callback.message.chat.id,
@@ -721,7 +838,7 @@ async def video_note_yes_handler(callback: CallbackQuery):
             )
 
         pending_video_note_requests.pop(video_message_id, None)
-        await callback.message.delete()
+        await safe_delete_message(callback.message)
         await callback.answer(tr(callback.from_user.id, "video_note_sent"))
     except Exception:
         error = traceback.format_exc()
@@ -747,7 +864,7 @@ async def video_note_no_handler(callback: CallbackQuery):
         await callback.answer(tr(callback.from_user.id, "not_yours"), show_alert=True)
         return
     pending_video_note_requests.pop(video_message_id, None)
-    await callback.message.delete()
+    await safe_delete_message(callback.message)
     await callback.answer()
 
 
@@ -1287,6 +1404,9 @@ async def menu_video_note(message: Message) -> None:
                 raise RuntimeError("Archived video could not be downloaded for video-note conversion.")
             note_path = Path(temp_dir) / "video_note.mp4"
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            video_meta = getattr(archived_video, "video", None)
+            source_duration = float(getattr(video_meta, "duration", 0) or 60)
+            note_duration = min(source_duration, 60.0)
             note_cmd = [
                 ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
                 "-i", str(video_path),
@@ -1295,19 +1415,16 @@ async def menu_video_note(message: Message) -> None:
                 "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
                 "-movflags", "+faststart", str(note_path),
             ]
-            process = await asyncio.create_subprocess_exec(
-                *note_cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-            )
-            _, note_error = await process.communicate()
-            if process.returncode != 0 or not note_path.is_file() or not note_path.stat().st_size:
-                raise RuntimeError("Video-note conversion failed: " + note_error.decode("utf-8", errors="replace")[-1500:])
+            await run_ffmpeg_with_progress(note_cmd, status, note_duration, user_id)
+            if not note_path.is_file() or not note_path.stat().st_size:
+                raise RuntimeError("Video-note conversion produced no output file.")
             await bot.send_video_note(chat_id=message.chat.id, video_note=FSInputFile(str(note_path)))
-        await status.delete()
+        await safe_delete_message(status)
     except Exception:
         error = traceback.format_exc()
         logger.error("Video-note menu action failed:\n%s", error)
         try:
-            await status.delete()
+            await safe_delete_message(status)
         except Exception:
             pass
         await report_error_to_archive("Video xabar tayarlaw", message, error)
