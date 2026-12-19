@@ -982,6 +982,7 @@ async def handle_platform_link(message: Message, url: str):
     task = asyncio.current_task()
     active_downloads[user_id] = task
     status = await message.answer(tr(user_id, "platform_status"), reply_markup=cancel_keyboard(user_id))
+    sticker_message = await send_loading_sticker(message)
     chat_action_task = asyncio.create_task(keep_chat_action(message.chat.id, ChatAction.TYPING))
     try:
         if not archive_chat_id:
@@ -1093,6 +1094,11 @@ async def handle_platform_link(message: Message, url: str):
             await chat_action_task
         except asyncio.CancelledError:
             pass
+        if sticker_message:
+            try:
+                await bot.delete_message(message.chat.id, sticker_message.message_id)
+            except Exception:
+                logger.debug("Could not remove temporary loading sticker.", exc_info=True)
         if active_downloads.get(user_id) is task:
             active_downloads.pop(user_id, None)
 
@@ -1106,6 +1112,7 @@ async def handle_super_download_link(message: Message, url: str):
         tr(user_id, "super_start"),
         reply_markup=cancel_keyboard(user_id),
     )
+    sticker_message = await send_loading_sticker(message)
     chat_action_task = asyncio.create_task(keep_chat_action(message.chat.id, ChatAction.TYPING))
     try:
         if not archive_chat_id:
@@ -1245,6 +1252,11 @@ async def handle_super_download_link(message: Message, url: str):
             await chat_action_task
         except asyncio.CancelledError:
             pass
+        if sticker_message:
+            try:
+                await bot.delete_message(message.chat.id, sticker_message.message_id)
+            except Exception:
+                logger.debug("Could not remove temporary loading sticker.", exc_info=True)
         if active_downloads.get(user_id) is task:
             active_downloads.pop(user_id, None)
 
@@ -1471,6 +1483,7 @@ async def link_handler(message: Message):
     current_task = asyncio.current_task()
     active_downloads[user_id] = current_task
     status = await message.answer(tr(user_id, "checking"), reply_markup=cancel_keyboard(user_id))
+    sticker_message = await send_loading_sticker(message)
     chat_action_task = asyncio.create_task(keep_chat_action(message.chat.id, ChatAction.TYPING))
 
     try:
@@ -1604,6 +1617,11 @@ async def link_handler(message: Message):
             await chat_action_task
         except asyncio.CancelledError:
             pass
+        if sticker_message:
+            try:
+                await bot.delete_message(message.chat.id, sticker_message.message_id)
+            except Exception:
+                logger.debug("Could not remove temporary loading sticker.", exc_info=True)
         if active_downloads.get(user_id) is current_task:
             active_downloads.pop(user_id, None)
 
@@ -1617,6 +1635,37 @@ async def keep_chat_action(chat_id: int, action: ChatAction):
         raise
     except Exception:
         logger.debug("Chat action update stopped.", exc_info=True)
+
+
+async def send_loading_sticker(message: Message):
+    """Temporarily show the bot logo as a Telegram sticker during media downloads."""
+    logo_b64 = Path(__file__).parent / "assets" / "skachatqr_logo.png.b64"
+    if not logo_b64.is_file():
+        return None
+    try:
+        with tempfile.TemporaryDirectory(prefix="skachatqr_loading_sticker_") as temp_dir:
+            png_path = Path(temp_dir) / "loading.png"
+            webp_path = Path(temp_dir) / "loading.webp"
+            png_path.write_bytes(base64.b64decode(logo_b64.read_text(encoding="ascii").strip()))
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            process = await asyncio.create_subprocess_exec(
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(png_path),
+                "-vf", "scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=rgba",
+                "-frames:v", "1", "-c:v", "libwebp", "-lossless", "1", "-q:v", "80",
+                str(webp_path),
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            )
+            _, error = await process.communicate()
+            if process.returncode != 0 or not webp_path.is_file() or not webp_path.stat().st_size:
+                raise RuntimeError(error.decode("utf-8", errors="replace")[-1000:])
+            return await bot.send_sticker(
+                chat_id=message.chat.id,
+                sticker=FSInputFile(str(webp_path)),
+            )
+    except Exception:
+        logger.debug("Loading sticker could not be sent; continuing without it.", exc_info=True)
+        return None
 
 
 def ensure_pot_provider() -> None:
