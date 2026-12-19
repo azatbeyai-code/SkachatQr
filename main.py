@@ -42,9 +42,9 @@ LAST_VIDEOS_PATH = Path(__file__).parent / "last_videos.json"
 
 LANGUAGES_PATH = Path(__file__).parent / "languages.json"
 TEXTS = {
-"kaa":{"choose":"🌐 Tilıńizdi tańlań:","welcome":"Assalawma aleykum, {name}! 👋\n\n✨ Kerekli nárseni tabıw endi ańsat!\nInstagram hám TikToktaǵı qızıqlı videolardı, YouTube jazbaların yamasa Telegramdaǵı postlardıńızdıń siltemesin jiberiń — bot sizge kerekli nusqasın tayarlap beredi.\n\n🎵 Qosıqtı tanıw — videodaǵı áwenge qulaq salıp, qosıqtıń atın tabadı.\n🎥 Video xabar — tańlaǵan videonı Telegramnıń domalaq video xabarına aylandıradı.\n🎧 Dawıstı bólek alıw — videodaǵı dawıstı audio etip beredi.\n\nSiltemeni jiberiń, qalǵanın bot ózi retlestiredi. Xızmetlerdi video kelgennen keyin tańlay alasız.","cancel":"❌ Biykar etiw","video":"📥 Video júklenip atır","file":"📥 Fayl júklenip atır","platform_status":"⏳ Silteme tekserilip, video tayarlanıp atır...","audio_prompt":"🎵 Videodaǵı dawıstı bólek jibereyinbe?","audio_yes":"🎵 Awa, kerek","audio_no":"❌ Kerek emes","video_note_prompt":"🎥 Bul videonı Telegramnıń domalaq video xabarı etip jiberip bereyinbe?","video_note_yes":"🎥 Awa, kerek","video_note_no":"❌ Kerek emes","video_note_too_long":"Keshiriń, bul video biraz uzın eken. Telegramnıń domalaq video xabarı qısqa bolıwı kerek, sonlıqtan sizge onıń bas bólimin ǵana tayarlap jiberemen. 🙂","video_note_sent":"Video xabar jiberildi!","language_saved":"✅ Til saqlandı!"},
-"uz":{"choose":"🌐 Tilni tanlang:","welcome":"Assalomu alaykum, {name}! 👋\n\n📥 VIDEO VA MEDIA YUKLASH\nInstagram — Reels va ochiq postlar.\nTikTok — videolar.\nYouTube — video va audio.\nTelegram — kanal va postlardan media.\nBoshqa saytlar — Super Download.\n\n🎵 Audio qidirish — videodagi qo‘shiqni topadi va 5 ta variant beradi.\n🎥 Video xabar — oxirgi videoni Telegram video xabariga aylantiradi (60 soniyagacha).\n🎧 Audio skachat — oxirgi videodan MP3 ajratadi.\n\nHavolani yuboring — platforma avtomatik aniqlanadi. Xizmatlar pastdagi menyuda.","cancel":"❌ Bekor qilish","video":"📥 Video yuklanmoqda","file":"📥 Fayl yuklanmoqda","platform_status":"⏳ Havola tekshirilmoqda, media yuklanmoqda...","audio_prompt":"🎵 Videodan audio kerakmi?","audio_yes":"🎵 Ha, kerak","audio_no":"❌ Kerak emas","video_note_prompt":"🎥 Videodan video xabar tayyorlab beraymi? (1 daqiqadan uzun bo‘lsa, faqat birinchi 1 daqiqasini tayyorlayman.)","video_note_yes":"🎥 Ha, kerak","video_note_no":"❌ Kerak emas","video_note_too_long":"Video 1 daqiqadan uzun. Faqat birinchi 1 daqiqasi tayyorlanadi.","video_note_sent":"Video xabar yuborildi!","language_saved":"✅ Til saqlandi!"},
-"ru":{"choose":"🌐 Выберите язык:","welcome":"Здравствуйте, {name}! 👋\n\n📥 ЗАГРУЗКА ВИДЕО И МЕДИА\nInstagram — Reels и открытые публикации.\nTikTok — видео.\nYouTube — видео и аудио.\nTelegram — медиа из каналов и публикаций.\nДругие сайты — Super Download.\n\n🎵 Найти музыку — распознаёт песню в видео и предлагает 5 вариантов.\n🎥 Видеосообщение — превращает последнее видео в видеосообщение Telegram (до 60 секунд).\n🎧 Скачать аудио — извлекает MP3 из последнего видео.\n\nОтправьте ссылку — платформа определится автоматически. Функции доступны в меню ниже.","cancel":"❌ Отменить","video":"📥 Загружается видео","file":"📥 Загружается файл","platform_status":"⏳ Проверяю ссылку и загружаю медиа...","audio_prompt":"🎵 Извлечь аудио из видео?","audio_yes":"🎵 Да, нужно","audio_no":"❌ Не нужно","video_note_prompt":"🎥 Сделать из видео видеосообщение? (Если видео длиннее 1 минуты, подготовлю только первую минуту.)","video_note_yes":"🎥 Да, нужно","video_note_no":"❌ Не нужно","video_note_too_long":"Видео длиннее 1 минуты. Будет подготовлена только первая минута.","video_note_sent":"Видеосообщение отправлено!","language_saved":"✅ Язык сохранён!"}
+"kaa":{"choose":"🌐 Tilıńizdi tańlań:","welcome":"Assalawma aleykum, {name}! 👋\n\n✨ Kerekli nárseni tabıw endi ańsat!\nInstagram hám TikToktaǵı qızıqlı videolardı, YouTube jazbaların yamasa Telegramdaǵı postlardıńızdıń siltemesin jiberiń — bot sizge kerekli nusqasın tayarlap beredi.\n\n🎵 Qosıqtı tanıw — videodaǵı áwenge qulaq salıp, qosıqtıń atın tabadı.\n🎥 Video xabar — tańlaǵan videonı Telegramnıń domalaq video xabarına aylandıradı.\n🎧 Dawıstı bólek alıw — videodaǵı dawıstı audio etip beredi.\n\nSiltemeni jiberiń, qalǵanın bot ózi retlestiredi. Xızmetlerdi video kelgennen keyin tańlay alasız.","cancel":"❌ Biykar etiw","video":"📥 Video sizge tayarlanıp atır","file":"📥 Fayl sizge tayarlanıp atır","platform_status":"⏳ Silteme tekserilip, video tayarlanıp atır...","audio_prompt":"🎵 Videodaǵı dawıstı bólek jibereyinbe?","audio_yes":"🎵 Awa, kerek","audio_no":"❌ Kerek emes","video_note_prompt":"🎥 Bul videonı Telegramnıń domalaq video xabarı etip jiberip bereyinbe?","video_note_yes":"🎥 Awa, kerek","video_note_no":"❌ Kerek emes","video_note_too_long":"Keshiriń, bul video biraz uzın eken. Telegramnıń domalaq video xabarı qısqa bolıwı kerek, sonlıqtan sizge onıń bas bólimin ǵana tayarlap jiberemen. 🙂","video_note_sent":"Video xabar jiberildi!","language_saved":"✅ Til saqlandı!"},
+"uz":{"choose":"🌐 Tilni tanlang:","welcome":"Assalomu alaykum, {name}! 👋\n\n📥 VIDEO VA MEDIA YUKLASH\nInstagram — Reels va ochiq postlar.\nTikTok — videolar.\nYouTube — video va audio.\nTelegram — kanal va postlardan media.\nBoshqa saytlar — Super Download.\n\n🎵 Audio qidirish — videodagi qo‘shiqni topadi va 5 ta variant beradi.\n🎥 Video xabar — oxirgi videoni Telegram video xabariga aylantiradi (60 soniyagacha).\n🎧 Audio skachat — oxirgi videodan MP3 ajratadi.\n\nHavolani yuboring — platforma avtomatik aniqlanadi. Xizmatlar pastdagi menyuda.","cancel":"❌ Bekor qilish","video":"📥 Video yuklanmoqda","file":"📥 Fayl yuklanmoqda","platform_status":"⏳ Havola tekshirilmoqda, media yuklanmoqda...","audio_prompt":"🎵 Videodan audio kerakmi?","audio_yes":"🎵 Ha, kerak","audio_no":"❌ Kerak emas","video_note_prompt":"🎥 Bu videoni Telegram dumaloq xabariga aylantirib beraymi?","video_note_yes":"🎥 Ha, kerak","video_note_no":"❌ Kerak emas","video_note_too_long":"Kechirasiz, bu video dumaloq xabar uchun biroz uzun ekan. Uning bosh qismini tayyorlab beraman. 🙂","video_note_sent":"Video xabar yuborildi!","language_saved":"✅ Til saqlandi!"},
+"ru":{"choose":"🌐 Выберите язык:","welcome":"Здравствуйте, {name}! 👋\n\n📥 ЗАГРУЗКА ВИДЕО И МЕДИА\nInstagram — Reels и открытые публикации.\nTikTok — видео.\nYouTube — видео и аудио.\nTelegram — медиа из каналов и публикаций.\nДругие сайты — Super Download.\n\n🎵 Найти музыку — распознаёт песню в видео и предлагает 5 вариантов.\n🎥 Видеосообщение — превращает последнее видео в видеосообщение Telegram (до 60 секунд).\n🎧 Скачать аудио — извлекает MP3 из последнего видео.\n\nОтправьте ссылку — платформа определится автоматически. Функции доступны в меню ниже.","cancel":"❌ Отменить","video":"📥 Загружается видео","file":"📥 Загружается файл","platform_status":"⏳ Проверяю ссылку и загружаю медиа...","audio_prompt":"🎵 Извлечь аудио из видео?","audio_yes":"🎵 Да, нужно","audio_no":"❌ Не нужно","video_note_prompt":"🎥 Превратить это видео в круглое видеосообщение Telegram?","video_note_yes":"🎥 Да, нужно","video_note_no":"❌ Не нужно","video_note_too_long":"Извините, это видео немного длинное для круглого сообщения. Подготовлю только его начальную часть. 🙂","video_note_sent":"Видеосообщение отправлено!","language_saved":"✅ Язык сохранён!"}
 }
 TEXTS["kaa"].update({
     "logo_on":"Logo basıw ASHIQ","logo_off":"Logo basıw JAWIQ","admin_title":"⚙️ Admin basqarıw bólimi",
@@ -53,13 +53,13 @@ TEXTS["kaa"].update({
     "admin_explain":"ASHIQ: logotip hám bot reklaması qosıladı.\nJAWIQ: ekewi de óshirilip, video original túrinde jiberiledi.\n\nTómendegi túymeler arqalı tańlań.",
     "logo_enabled":"Logotip basıw asıldı.","logo_disabled":"Logotip basıw óshirildi.",
     "admin_only":"Bul bólim tek admin ushın.","save_error":"Sazlamanı saqlawda qátelik.",
-    "start_again":"⏳ Aldıńǵı fayl júklenip atır. Tamam bolǵanınsha kútiń.",
-    "wait":"⏳ Aldıńǵı fayl ele júklenip atır. Tamam bolǵannan keyin jańa silteme jiberiń.",
+    "start_again":"⏳ Aldıńǵı video ele tayarlanıp atır. Tamam bolǵanınsha kútiń.",
+    "wait":"⏳ Aldıńǵı video ele tayarlanıp atır. Tamam bolǵannan keyin jańa silteme jiberiń.",
     "checking":"⏳ Jazba tekserilip atır...","bad_link":"Telegram jazbasınıń durıs siltemesin jiberiń.\nMısalı: https://t.me/channel/123",
     "no_media":"Bul siltemeden alıwǵa bolatuǵın nárse tabılmadı.","audio_missing":"Audio tabılmadı.",
     "not_yours":"Bul soraw sizge tiyisli emes yamasa waqıtı ótken.","audio_sent":"Audio jiberildi! 🎵",
-    "cancelled":"❌ Júklew biykar etildi.","cancel_started":"Júklew biykar etilip atır.",
-    "nothing_cancel":"Biykar etiletuǵın júklew joq."
+    "cancelled":"❌ Ámel biykar etildi.","cancel_started":"Ámel biykar etilip atır.",
+    "nothing_cancel":"Biykar etiletuǵın ámel joq."
 })
 TEXTS["uz"].update({
     "logo_on":"Logotipni YOQISH","logo_off":"Logotipni O‘CHIRISH","admin_title":"⚙️ Admin boshqaruv bo‘limi",
@@ -98,9 +98,9 @@ TEXTS["kaa"].update({
     "promo":"@SkachatQr_bot — kerekli videolar hám dawıslar bir jerde!",
     "super_download":"🌐 Super Download",
     "super_prompt":"🌐 Super Download tańlandı. Endi sayt yamasa fayl siltemesin jiberiń.",
-    "super_start":"🌐 Silteme analiz etilip, fayl júklenip atır...",
+    "super_start":"🌐 Silteme tekserilip, fayl sizge tayarlanıp atır...",
     "super_invalid":"Durıs http:// yamasa https:// siltemesin jiberiń.",
-    "super_progress":"🌐 Fayl júklenip atır"
+    "super_progress":"🌐 Fayl tayarlanıp atır"
 })
 TEXTS["uz"].update({
     "video":"📥 Video yuklanmoqda","file":"📥 Fayl yuklanmoqda",
@@ -778,21 +778,21 @@ TEXTS["kaa"].update({
     "song_sent": "✅ MP3 fayl jiberildi. Onı telefonda saqlap, basqa qosımshada da ashıwǵa boladı."
 })
 TEXTS["uz"].update({
-    "song_prompt": "🎵 Videodagi qo‘shiqni topib, 5 ta variant ko‘rsataymi?",
+    "song_prompt": "🎵 Videodagi qo‘shiqni topib beraymi?",
     "song_yes": "🎵 Qo‘shiqni topish",
     "song_no": "❌ Kerak emas",
     "song_searching": "🔎 Videodagi qo‘shiq aniqlanmoqda...",
-    "song_results": "🎵 Aniqlangan qo‘shiq: {title} — {artist}\n\nQuyidagi 5 variantdan keraklisini tanlang:",
+    "song_results": "🎵 Aniqlangan qo‘shiq: {title} — {artist}\n\nO‘zingizga yoqqan variantni tanlang:",
     "song_not_found": "😕 Bu videodagi qo‘shiqni aniqlay olmadim.",
     "song_downloading": "🎵 Tanlangan qo‘shiq yuklanmoqda...",
     "song_sent": "✅ MP3 fayl yuborildi. Uni telefonga saqlab, boshqa ilovalarda ham ochishingiz mumkin."
 })
 TEXTS["ru"].update({
-    "song_prompt": "🎵 Найти песню из видео и показать 5 вариантов?",
+    "song_prompt": "🎵 Найти песню из видео?",
     "song_yes": "🎵 Найти песню",
     "song_no": "❌ Не нужно",
     "song_searching": "🔎 Определяю песню из видео...",
-    "song_results": "🎵 Найденная песня: {title} — {artist}\n\nВыберите нужную версию из 5 вариантов:",
+    "song_results": "🎵 Найденная песня: {title} — {artist}\n\nВыберите подходящую версию:",
     "song_not_found": "😕 Не удалось распознать песню в этом видео.",
     "song_downloading": "🎵 Загружаю выбранную песню...",
     "song_sent": "✅ MP3-файл отправлен. Его можно сохранить на телефон и открыть в других приложениях."
