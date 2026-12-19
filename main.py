@@ -42,7 +42,7 @@ LAST_VIDEOS_PATH = Path(__file__).parent / "last_videos.json"
 
 LANGUAGES_PATH = Path(__file__).parent / "languages.json"
 TEXTS = {
-"kaa":{"choose":"🌐 Tilıńizdi tańlań:","welcome":"Assalawma aleykum, {name}! 👋\n\n📥 VIDEO HÁM MEDIA JÚKLEW\nInstagram — Reels hám ashıq postlar.\nTikTok — videolar.\nYouTube — video hám audio.\nTelegram — kanal hám postlardan media.\nBasqa saytlar — Super Download.\n\n🎵 Audio izlew — videodaǵı qosıqtı tabadı hám 5 variant usınadı.\n🎥 Video xabar — sońǵı videonı Telegram video xabarına aylandıradı (60 sekundqa shekem).\n🎧 Audio skachat — sońǵı videodan MP3 ajıratadı.\n\nSiltemeni jiberiń — platforma avtomatik anıqlanadı. Xızmetler menyuda.","cancel":"❌ Biykar etiw","video":"📥 Video júklenip atır","file":"📥 Fayl júklenip atır","platform_status":"⏳ Silteme tekserilip, media júklenip atır...","audio_prompt":"🎵 Videodan audio kerekpe?","audio_yes":"🎵 Awa, kerek","audio_no":"❌ Kerek emes","video_note_prompt":"🎥 Videodan video xabar tayarlap bereyinbe? (1 minuttan uzın bolsa, tek birinshi 1 minutın tayarlayman.)","video_note_yes":"🎥 Awa, kerek","video_note_no":"❌ Kerek emes","video_note_too_long":"Bul video 1 minutтан uzın. Tek birinshi 1 minutı tayarlanadı.","video_note_sent":"Video xabar jiberildi!","language_saved":"✅ Til saqlandı!"},
+"kaa":{"choose":"🌐 Tilıńizdi tańlań:","welcome":"Assalawma aleykum, {name}! 👋\n\n✨ Kerekli nárseni tabıw endi ańsat!\nInstagram hám TikToktaǵı qızıqlı videolardı, YouTube jazbaların yamasa Telegramdaǵı postlardıńızdıń siltemesin jiberiń — bot sizge kerekli nusqasın tayarlap beredi.\n\n🎵 Qosıqtı tanıw — videodaǵı áwenge qulaq salıp, qosıqtıń atın tabadı.\n🎥 Video xabar — tańlaǵan videonı Telegramnıń domalaq video xabarına aylandıradı.\n🎧 Dawıstı bólek alıw — videodaǵı dawıstı audio etip beredi.\n\nSiltemeni jiberiń, qalǵanın bot ózi retlestiredi. Xızmetlerdi video kelgennen keyin tańlay alasız.","cancel":"❌ Biykar etiw","video":"📥 Video júklenip atır","file":"📥 Fayl júklenip atır","platform_status":"⏳ Silteme tekserilip, media júklenip atır...","audio_prompt":"🎵 Videodan audio kerekpe?","audio_yes":"🎵 Awa, kerek","audio_no":"❌ Kerek emes","video_note_prompt":"🎥 Bul videonı Telegramnıń domalaq video xabarı etip jiberейinbe?","video_note_yes":"🎥 Awa, kerek","video_note_no":"❌ Kerek emes","video_note_too_long":"Keshiriń, bul video biraz uzın eken. Telegramnıń domalaq video xabarı qısqa bolıwı kerek, sonlıqtan sizge onıń bas bólimin ǵana tayarlap jiberemen. 🙂","video_note_sent":"Video xabar jiberildi!","language_saved":"✅ Til saqlandı!"},
 "uz":{"choose":"🌐 Tilni tanlang:","welcome":"Assalomu alaykum, {name}! 👋\n\n📥 VIDEO VA MEDIA YUKLASH\nInstagram — Reels va ochiq postlar.\nTikTok — videolar.\nYouTube — video va audio.\nTelegram — kanal va postlardan media.\nBoshqa saytlar — Super Download.\n\n🎵 Audio qidirish — videodagi qo‘shiqni topadi va 5 ta variant beradi.\n🎥 Video xabar — oxirgi videoni Telegram video xabariga aylantiradi (60 soniyagacha).\n🎧 Audio skachat — oxirgi videodan MP3 ajratadi.\n\nHavolani yuboring — platforma avtomatik aniqlanadi. Xizmatlar pastdagi menyuda.","cancel":"❌ Bekor qilish","video":"📥 Video yuklanmoqda","file":"📥 Fayl yuklanmoqda","platform_status":"⏳ Havola tekshirilmoqda, media yuklanmoqda...","audio_prompt":"🎵 Videodan audio kerakmi?","audio_yes":"🎵 Ha, kerak","audio_no":"❌ Kerak emas","video_note_prompt":"🎥 Videodan video xabar tayyorlab beraymi? (1 daqiqadan uzun bo‘lsa, faqat birinchi 1 daqiqasini tayyorlayman.)","video_note_yes":"🎥 Ha, kerak","video_note_no":"❌ Kerak emas","video_note_too_long":"Video 1 daqiqadan uzun. Faqat birinchi 1 daqiqasi tayyorlanadi.","video_note_sent":"Video xabar yuborildi!","language_saved":"✅ Til saqlandi!"},
 "ru":{"choose":"🌐 Выберите язык:","welcome":"Здравствуйте, {name}! 👋\n\n📥 ЗАГРУЗКА ВИДЕО И МЕДИА\nInstagram — Reels и открытые публикации.\nTikTok — видео.\nYouTube — видео и аудио.\nTelegram — медиа из каналов и публикаций.\nДругие сайты — Super Download.\n\n🎵 Найти музыку — распознаёт песню в видео и предлагает 5 вариантов.\n🎥 Видеосообщение — превращает последнее видео в видеосообщение Telegram (до 60 секунд).\n🎧 Скачать аудио — извлекает MP3 из последнего видео.\n\nОтправьте ссылку — платформа определится автоматически. Функции доступны в меню ниже.","cancel":"❌ Отменить","video":"📥 Загружается видео","file":"📥 Загружается файл","platform_status":"⏳ Проверяю ссылку и загружаю медиа...","audio_prompt":"🎵 Извлечь аудио из видео?","audio_yes":"🎵 Да, нужно","audio_no":"❌ Не нужно","video_note_prompt":"🎥 Сделать из видео видеосообщение? (Если видео длиннее 1 минуты, подготовлю только первую минуту.)","video_note_yes":"🎥 Да, нужно","video_note_no":"❌ Не нужно","video_note_too_long":"Видео длиннее 1 минуты. Будет подготовлена только первая минута.","video_note_sent":"Видеосообщение отправлено!","language_saved":"✅ Язык сохранён!"}
 }
@@ -95,7 +95,7 @@ TEXTS["ru"].update({
 
 TEXTS["kaa"].update({
     "video":"📥 Video júklenip atır","file":"📥 Fayl júklenip atır",
-    "promo":"@SkachatQr_bot — tez hám qolay media júklew!",
+    "promo":"@SkachatQr_bot — kerekli videolar hám dawıslar bir jerde!",
     "super_download":"🌐 Super Download",
     "super_prompt":"🌐 Super Download tańlandı. Endi sayt yamasa fayl siltemesin jiberiń.",
     "super_start":"🌐 Silteme analiz etilip, fayl júklenip atır...",
@@ -768,11 +768,11 @@ def admin_status_text(user_id: int | None = None) -> str:
 
 
 TEXTS["kaa"].update({
-    "song_prompt": "🎵 Videodaǵı qosıqtı tawıp, 5 variant usınayınba?",
+    "song_prompt": "🎵 Videodaǵı qosıqtı tawıp bereyinbe?",
     "song_yes": "🎵 Qosıqtı tabıw",
     "song_no": "❌ Kerek emes",
     "song_searching": "🔎 Videodaǵı qosıq anıqlanıp atır...",
-    "song_results": "🎵 Anıqlanǵan qosıq: {title} — {artist}\n\nTómendegi 5 varianttan kerekli nusqasın tańlań:",
+    "song_results": "🎵 Anıqlanǵan qosıq: {title} — {artist}\n\nÓzińizge sáykes nusqanı tańlań:",
     "song_not_found": "😕 Bul videodaǵı qosıqtı anıqlay almadım.",
     "song_downloading": "🎵 Tańlaǵan qosıǵıńız júklenip atır...",
     "song_sent": "✅ MP3 fayl jiberildi. Onı telefonda saqlap, basqa qosımshada da ashıwǵa boladı."
