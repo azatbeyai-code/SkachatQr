@@ -334,6 +334,21 @@ async def safe_delete_message(message: Message | None) -> bool:
         raise
 
 
+async def safe_edit_message(message: Message | None, text: str) -> bool:
+    """Edit a progress message only while it still exists."""
+    if message is None:
+        return False
+    try:
+        await message.edit_text(text, reply_markup=None)
+        return True
+    except TelegramBadRequest as exc:
+        detail = str(exc).lower()
+        if "message to edit not found" in detail or "message is not modified" in detail:
+            logger.debug("Progress message %s is no longer editable.", message.message_id)
+            return False
+        raise
+
+
 def format_clock(seconds: float) -> str:
     value = max(0, int(seconds))
     return f"{value // 60:02d}:{value % 60:02d}"
@@ -788,7 +803,7 @@ async def audio_yes_handler(callback: CallbackQuery):
         pending_audio_requests.pop(video_message_id, None)
         if callback.message:
             try:
-                await callback.message.delete()
+                await safe_delete_message(callback.message)
             except Exception:
                 logger.debug("Could not remove failed audio prompt.", exc_info=True)
             await report_error_to_archive("Videodan audio jiberiw", callback.message, error)
@@ -851,11 +866,11 @@ async def video_note_yes_handler(callback: CallbackQuery):
                 chat_id=callback.message.chat.id,
                 video_note=FSInputFile(str(note_path)),
             )
-            await callback.message.edit_text(
+            await safe_edit_message(
+                callback.message,
                 tr(callback.from_user.id, "video_note_complete").format(
                     bar=progress_bar(100), total=format_clock(note_duration)
                 ),
-                reply_markup=None,
             )
 
         pending_video_note_requests.pop(video_message_id, None)
@@ -867,7 +882,7 @@ async def video_note_yes_handler(callback: CallbackQuery):
         pending_video_note_requests.pop(video_message_id, None)
         if callback.message:
             try:
-                await callback.message.delete()
+                await safe_delete_message(callback.message)
             except Exception:
                 logger.debug("Could not remove failed video-note prompt.", exc_info=True)
             await report_error_to_archive("Dumalaw video jiberiw", callback.message, error)
@@ -1400,12 +1415,12 @@ async def menu_audio_download(message: Message) -> None:
                 document=FSInputFile(str(audio_path), filename="audio_SkachatQr_bot.mp3"),
                 caption="🎧 Audio MP3",
             )
-        await status.delete()
+        await safe_delete_message(status)
     except Exception:
         error = traceback.format_exc()
         logger.error("Audio menu download failed:\n%s", error)
         try:
-            await status.delete()
+            await safe_delete_message(status)
         except Exception:
             pass
         await report_error_to_archive("Videodan MP3 júklew", message, error)
@@ -1440,11 +1455,11 @@ async def menu_video_note(message: Message) -> None:
             if not note_path.is_file() or not note_path.stat().st_size:
                 raise RuntimeError("Video-note conversion produced no output file.")
             await bot.send_video_note(chat_id=message.chat.id, video_note=FSInputFile(str(note_path)))
-        await status.edit_text(
+        await safe_edit_message(
+            status,
             tr(user_id, "video_note_complete").format(
                 bar=progress_bar(100), total=format_clock(note_duration)
             ),
-            reply_markup=None,
         )
         await asyncio.sleep(1)
         await safe_delete_message(status)
