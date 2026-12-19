@@ -1029,8 +1029,8 @@ async def song_pick_handler(callback: CallbackQuery):
     selected = choices[index]
     await callback.answer()
     prompt = callback.message
-    await prompt.edit_text(tr(user_id, "song_downloading"))
     try:
+        await safe_edit_message(prompt, tr(user_id, "song_downloading"))
         with tempfile.TemporaryDirectory(prefix="skachatqr_song_") as temp_dir:
             video_url = f"https://www.youtube.com/watch?v={selected['id']}"
             options = youtube_search_options(temp_dir, download=True)
@@ -1075,7 +1075,7 @@ async def song_pick_handler(callback: CallbackQuery):
         logger.error("Selected song download/delivery failed:\n%s", error)
         pending_song_choices.pop((user_id, video_message_id), None)
         try:
-            await prompt.delete()
+            await safe_delete_message(prompt)
         except Exception:
             pass
         await report_error_to_archive("Audio izlew hám júklew", prompt, error, user_id)
@@ -1192,7 +1192,7 @@ async def handle_platform_link(message: Message, url: str):
             )
             await update_progress(status, "video", 100, 100)
             # The optional actions now live in the persistent Telegram menu.
-        await status.delete()
+        await safe_delete_message(status)
     except asyncio.CancelledError:
         try:
             await status.edit_text(tr(user_id, "cancelled"), reply_markup=None)
@@ -1203,7 +1203,7 @@ async def handle_platform_link(message: Message, url: str):
         logger.error("Platformadan media júklewde qátelik:\n%s", error)
         # Technical failures are reported only to the private archive, never to the user chat or admin DM.
         try:
-            await status.delete()
+            await safe_delete_message(status)
         except Exception:
             logger.debug("Could not remove failed platform progress message.", exc_info=True)
         await report_error_to_archive("Instagram / TikTok / YouTube", message, error, user_id)
@@ -1236,7 +1236,7 @@ async def handle_super_download_link(message: Message, url: str):
     try:
         if not archive_chat_id:
             logger.error("Super Download requested but private archive channel is unavailable.")
-            await status.delete()
+            await safe_delete_message(status)
             return
 
         with tempfile.TemporaryDirectory(prefix="skachatqr_super_") as temp_dir:
@@ -1351,7 +1351,7 @@ async def handle_super_download_link(message: Message, url: str):
                 if is_video:
                     remember_last_video_request(user_id, archived.id)
             await update_progress(status, "super_progress", 100, 100)
-        await status.delete()
+        await safe_delete_message(status)
     except asyncio.CancelledError:
         try:
             await status.edit_text(tr(user_id, "cancelled"), reply_markup=None)
@@ -1361,7 +1361,7 @@ async def handle_super_download_link(message: Message, url: str):
         error = traceback.format_exc()
         logger.error("Super Download failed for %s:\n%s", url, error)
         try:
-            await status.delete()
+            await safe_delete_message(status)
         except Exception:
             logger.debug("Could not remove failed Super Download progress message.", exc_info=True)
         await report_error_to_archive("Super Download", message, error, user_id)
@@ -1466,7 +1466,7 @@ async def menu_song_search(message: Message) -> None:
         error = traceback.format_exc()
         logger.error("Shazam menu recognition/search failed:\n%s", error)
         try:
-            await status.delete()
+            await safe_delete_message(status)
         except Exception:
             pass
         await report_error_to_archive("Audio izlew / Shazam", message, error, user_id)
@@ -1597,7 +1597,6 @@ async def link_handler(message: Message):
     user_id = message.from_user.id
     running_task = active_downloads.get(user_id)
     if running_task and not running_task.done():
-        await message.answer(tr(user_id, "wait"))
         return
 
     platform_match = PLATFORM_URL_RE.search(message.text or "")
@@ -1734,7 +1733,7 @@ async def link_handler(message: Message):
             if video_media:
                 remember_last_video_request(user_id, archived.id)
 
-        await status.delete()
+        await safe_delete_message(status)
 
     except asyncio.CancelledError:
         try:
@@ -1746,7 +1745,7 @@ async def link_handler(message: Message):
         logger.error("Media júklewde qátelik:\n%s", error)
         # Remove the progress message; send the full traceback only to the private archive.
         try:
-            await status.delete()
+            await safe_delete_message(status)
         except Exception:
             logger.debug("Could not remove failed Telegram progress message.", exc_info=True)
         await report_error_to_archive("Telegram media júklew", message, error, user_id)
