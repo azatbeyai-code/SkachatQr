@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import traceback
 import glob
+import html
 
 import yt_dlp
 from pathlib import Path
@@ -233,9 +234,10 @@ MENU_BUTTON_TEXTS = {
 def load_watermark_setting() -> bool:
     try:
         data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
-        return bool(data.get("watermark_enabled", True))
+        return bool(data.get("watermark_enabled", False))
     except (FileNotFoundError, json.JSONDecodeError, OSError):
-        return True
+        # Missing settings must never turn the logo on unexpectedly.
+        return False
 
 
 watermark_enabled = load_watermark_setting()
@@ -313,7 +315,7 @@ async def report_error_to_archive(
             "Tolıq TRACEBACK xabarları tómende berilgen."
         )
 
-    def split_trace(value: str, limit: int = 3700) -> list[str]:
+    def split_trace(value: str, limit: int = 1800) -> list[str]:
         chunks: list[str] = []
         current = ""
         for line in value.splitlines(keepends=True):
@@ -393,8 +395,8 @@ async def report_error_to_archive(
                     prefix = f"TRACEBACK #{error_number} — DAWAMI {index}\n"
                 await bot.send_message(
                     chat_id=archive_chat_id,
-                    text=prefix + chunk,
-                    parse_mode=None,
+                    text=f"{html.escape(prefix)}\n<pre><code>{html.escape(chunk)}</code></pre>",
+                    parse_mode="HTML",
                     disable_web_page_preview=True,
                     reply_to_message_id=group["header_message_id"],
                     allow_sending_without_reply=True,
@@ -1072,7 +1074,6 @@ async def song_pick_handler(callback: CallbackQuery):
 
         pending_song_choices.pop((user_id, video_message_id), None)
         await safe_delete_message(prompt)
-        await callback.message.answer(tr(user_id, "song_sent"))
     except Exception:
         error = traceback.format_exc()
         logger.error("Selected song download/delivery failed:\n%s", error)
