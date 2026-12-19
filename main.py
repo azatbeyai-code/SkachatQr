@@ -23,7 +23,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     BotCommand, BotCommandScopeChat, BotCommandScopeDefault,
     CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, Message,
-    KeyboardButton, ReplyKeyboardMarkup,
+    KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove,
 )
 from dotenv import load_dotenv
 from pyrogram import Client, raw, utils
@@ -751,6 +751,7 @@ async def start_handler(message: Message):
     await message.answer(
         tr(user_id, "welcome").format(name=display_name)
         + ("\n\n📢 " + tr(user_id, "promo") if watermark_enabled else ""),
+        reply_markup=ReplyKeyboardRemove(),
     )
 
 
@@ -777,6 +778,7 @@ async def language_callback_handler(callback: CallbackQuery):
         await callback.message.answer(
             tr(callback.from_user.id, "welcome").format(name=callback.from_user.full_name)
             + ("\n\n📢 " + tr(callback.from_user.id, "promo") if watermark_enabled else ""),
+            reply_markup=ReplyKeyboardRemove(),
         )
     await callback.answer()
 
@@ -1511,7 +1513,7 @@ async def get_last_video_for_menu(message: Message) -> int | None:
     user_id = message.from_user.id
     video_message_id = last_video_requests.get(user_id)
     if not video_message_id:
-        await message.answer(tr(user_id, "menu_need_video"), reply_markup=main_menu_keyboard(user_id))
+        await message.answer(tr(user_id, "menu_need_video"), reply_markup=ReplyKeyboardRemove())
         return None
     return video_message_id
 
