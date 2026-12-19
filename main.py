@@ -619,25 +619,13 @@ async def handle_platform_link(message: Message, url: str):
                 message_id=archived.id, caption=promo,
             )
             await update_progress(status, "video", 100, 100)
-            audio_path = Path(temp_dir) / "extracted_audio.mp3"
-            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-            proc = await asyncio.create_subprocess_exec(
-                ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-                "-i", str(upload_path), "-vn", "-map", "0:a:0",
-                "-codec:a", "libmp3lame", "-q:a", "2", str(audio_path),
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-            )
-            _, audio_error = await proc.communicate()
-            if proc.returncode == 0 and audio_path.is_file() and audio_path.stat().st_size:
-                archived_audio = await user_client.send_audio(archive_chat_id, str(audio_path), caption=None)
-                pending_audio_requests[archived_audio.id] = user_id
-                keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-                    InlineKeyboardButton(text=tr(user_id, "audio_yes"), callback_data=f"audio_yes:{archived_audio.id}"),
-                    InlineKeyboardButton(text=tr(user_id, "audio_no"), callback_data=f"audio_no:{archived_audio.id}"),
-                ]])
-                await message.answer(tr(user_id, "audio_prompt"), reply_markup=keyboard)
-            else:
-                logger.info("Platform audio extraction unavailable: %s", audio_error.decode("utf-8", errors="replace")[-1000:])
+            # Offer audio only on request. Keep the archive video-only.
+            pending_audio_requests[archived.id] = user_id
+            keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text=tr(user_id, "audio_yes"), callback_data=f"audio_yes:{archived.id}"),
+                InlineKeyboardButton(text=tr(user_id, "audio_no"), callback_data=f"audio_no:{archived.id}"),
+            ]])
+            await message.answer(tr(user_id, "audio_prompt"), reply_markup=keyboard)
         await status.delete()
     except asyncio.CancelledError:
         try:
@@ -759,14 +747,13 @@ async def handle_super_download_link(message: Message, url: str):
                     progress=archive_progress,
                 )
             elif is_audio:
-                archived = await user_client.send_audio(
-                    archive_chat_id,
-                    str(media_path),
-                    caption=None,
-                    title=info.get("title"),
+                await bot.send_audio(
+                    chat_id=message.chat.id,
+                    audio=FSInputFile(str(media_path)),
+                    title=info.get("title") or media_path.stem,
                     duration=int(round(info.get("duration") or 0)),
-                    progress=archive_progress,
                 )
+                archived = None
             else:
                 archived = await user_client.send_document(
                     archive_chat_id,
@@ -776,12 +763,13 @@ async def handle_super_download_link(message: Message, url: str):
                 )
 
             await update_progress(status, "super_progress", 97, 100)
-            await bot.copy_message(
-                chat_id=message.chat.id,
-                from_chat_id=archive_chat_id,
-                message_id=archived.id,
-                caption=promo,
-            )
+            if archived is not None:
+                await bot.copy_message(
+                    chat_id=message.chat.id,
+                    from_chat_id=archive_chat_id,
+                    message_id=archived.id,
+                    caption=promo,
+                )
             await update_progress(status, "super_progress", 100, 100)
         await status.delete()
     except asyncio.CancelledError:
