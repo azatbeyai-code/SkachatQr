@@ -174,12 +174,12 @@ def remember_last_video_request(user_id: int, archive_message_id: int) -> None:
 
 
 TEXTS["kaa"].update({
-    "menu_after_video":"👇 Video júklendi. Xızmetti tańlań:",
+    "menu_after_video":"👇 Video tayın! Endi kerekli xızmetti tańlań:",
     "menu_song":"🎵 Qosıqtı tanıw",
     "menu_video_note":"🎥 Video xabar",
     "menu_audio_download":"🎧 Dawıstı alıw",
     "menu_main":"🏠 Bas menyuǵa qaytıw",
-    "menu_need_video":"Aldın video júkleń yamasa Telegram video siltemesin jiberiń.",
+    "menu_need_video":"Aldın maǵan video jiberiń yamasa Telegram jazbasınıń siltemesin jiberiń.",
     "video_note_progress":"🎥 Video xabar tayarlanıp atır...\n{bar} {percent}%\n{done} / {total}  •  Qalıwı: ~{eta}",
     "video_note_uploading":"🎥 Video xabar tayar, Telegramǵa jiberilip atır...\n{bar} 95%\n{done} / {total}",
     "video_note_complete":"✅ Video xabar tayyar!\n{bar} 100%\n{total} / {total}"
