@@ -799,6 +799,90 @@ TEXTS["ru"].update({
 })
 
 
+# Final user-facing copy in all supported languages.
+TEXTS["kaa"].update({
+ "welcome":"Assalawma aleykum, {name}! 👋\\n\\n✨ Kerekli nárseni tabıw endi ańsat!\\nInstagram, TikTok, YouTube yamasa Telegram siltemesin jiberiń — bot sizge kerekli videonı tayarlap beredi. Basqa saytlar ushın Super Download xızmeti de bar.\\n\\n🎵 Qosıqtı tanıw — videodaǵı áwenge qulaq salıp, qosıqtıń atın tabadı.\\n🎥 Domalaq video xabar — videonı Telegramnıń domalaq xabarı túrinde jiberedi.\\n🎧 Dawıstı bólek alıw — videodaǵı dawıstı audio fayl etip beredi.\\n🌐 Super Download — basqa saytlarǵa tiyisli siltemeler menen isleydi.\\n\\nSiltemeni jiberiń. Video kelgennen keyin qosımsha xızmetlerden birin tańlay alasız.",
+ "video":"📥 Video sizge tayarlanıp atır","file":"📥 Fayl sizge tayarlanıp atır",
+ "platform_status":"⏳ Silteme tekserilip, video sizge jetkeriliwge tayarlanıp atır...",
+ "audio_prompt":"🎵 Videodaǵı dawıstı bólek etip jiberейинbe?",
+ "video_note_prompt":"🎥 Bul videonı Telegramnıń domalaq video xabarı etip jiberip bereyinbe?",
+ "video_note_too_long":"Keshiriń, bul video domalaq xabar ushın biraz uzın eken. Onıń bas bólimin ǵana tayarlap beremen. 🙂",
+ "video_note_sent":"Domalaq video xabar jiberildi! ✅",
+ "start_again":"⏳ Aldıńǵı video ele tayarlanıp atır. Tamam bolǵanınsha kútiń.",
+ "wait":"⏳ Aldıńǵı video ele tayarlanıp atır. Tamam bolǵannan keyin jańa silteme jiberiń.",
+ "no_media":"Bul siltemede alıwǵa bolatuǵın video yamasa fayl tabılmadı.",
+ "audio_missing":"Dawıs tabılmadı.","audio_sent":"Dawıs faylı jiberildi! 🎵",
+ "cancelled":"❌ Ámel biykar etildi.","cancel_started":"Ámel biykar etilip atır.","nothing_cancel":"Biykar etiletuǵın ámel joq.",
+ "promo":"@SkachatQr_bot — kerekli video hám dawıslardı ańsat alıń!",
+ "super_prompt":"🌐 Super Download tańlandı. Endi sayt yamasa fayl siltemesin jiberiń.",
+ "super_start":"🌐 Silteme tekserilip, fayl sizge tayarlanıp atır...","super_progress":"🌐 Fayl tayarlanıp atır",
+ "song_prompt":"🎵 Videodaǵı qosıqtı tawıp bereyinbe?","song_searching":"🔎 Videodaǵı qosıq anıqlanıp atır...",
+ "song_results":"🎵 Anıqlanǵan qosıq: {title} — {artist}\\n\\nÓzińizge unagan nusqanı tańlań:",
+ "song_downloading":"🎵 Tańlaǵan qosıǵıńız tayarlanıp atır...",
+ "song_sent":"✅ Qosıq MP3 túrinde jiberildi. Onı telefonda saqlap, basqa qosımshalarda da tıńlay alasız.",
+ "menu_after_video":"👇 Video tayın! Endi qaysı xızmet kerek ekenin tańlań:",
+ "menu_song":"🎵 Qosıqtı tanıw","menu_video_note":"🎥 Domalaq video xabar","menu_audio_download":"🎧 Dawıstı bólek alıw",
+ "menu_need_video":"Aldın video siltemesin jiberiń yamasa bot arqalı video alıń.",
+ "video_note_progress":"🎥 Domalaq xabar tayarlanıp atır...\\n{bar} {percent}%\\n{done} / {total}  •  Qalıwı: ~{eta}",
+ "video_note_uploading":"🎥 Domalaq xabar tayar, Telegramǵa jiberilip atır...\\n{bar} 95%\\n{done} / {total}",
+ "video_note_complete":"✅ Domalaq video xabar tayın!\\n{bar} 100%\\n{total} / {total}",
+ "audio_progress":"🎧 Dawıs faylı tayarlanıp atır...","audio_caption":"🎧 Videodan alınǵan dawıs","video_note_working":"🎥 Domalaq video xabar tayarlanıp atır..."
+});
+TEXTS["uz"].update({
+ "welcome":"Assalomu alaykum, {name}! 👋\\n\\n✨ Kerakli videoni topish endi oson!\\nInstagram, TikTok, YouTube yoki Telegram havolasini yuboring — bot videoni sizga tayyorlab beradi. Boshqa saytlar uchun Super Download ham mavjud.\\n\\n🎵 Qoʻshiqni tanish — videodagi musiqani aniqlaydi.\\n🎥 Dumaloq video xabar — videoni Telegram dumaloq xabari shaklida yuboradi.\\n🎧 Audioni ajratish — videodagi ovozni alohida audio fayl qilib beradi.\\n🌐 Super Download — boshqa saytlardagi havolalar bilan ishlaydi.\\n\\nHavolani yuboring. Video tayyor boʻlgach, qoʻshimcha xizmatlardan birini tanlashingiz mumkin.",
+ "video":"📥 Video siz uchun tayyorlanmoqda","file":"📥 Fayl siz uchun tayyorlanmoqda",
+ "platform_status":"⏳ Havola tekshirilib, video sizga yuborish uchun tayyorlanmoqda...",
+ "video_note_prompt":"🎥 Bu videoni Telegram dumaloq xabariga aylantirib beraymi?",
+ "video_note_too_long":"Kechirasiz, bu video dumaloq xabar uchun biroz uzun ekan. Uning bosh qismini tayyorlab beraman. 🙂",
+ "video_note_sent":"Dumaloq video xabar yuborildi! ✅",
+ "start_again":"⏳ Oldingi video hali tayyorlanmoqda. Iltimos, tugashini kuting.",
+ "wait":"⏳ Oldingi video hali tayyorlanmoqda. Tugagach, yangi havola yuboring.",
+ "no_media":"Bu havolada olish mumkin boʻlgan video yoki fayl topilmadi.",
+ "audio_missing":"Ovoz topilmadi.","audio_sent":"Audio fayl yuborildi! 🎵",
+ "cancelled":"❌ Amal bekor qilindi.","cancel_started":"Amal bekor qilinmoqda.","nothing_cancel":"Bekor qilinadigan amal yoʻq.",
+ "promo":"@SkachatQr_bot — kerakli video va ovozlarni oson oling!",
+ "super_prompt":"🌐 Super Download tanlandi. Endi sayt yoki fayl havolasini yuboring.",
+ "super_start":"🌐 Havola tekshirilib, fayl siz uchun tayyorlanmoqda...","super_progress":"🌐 Fayl tayyorlanmoqda",
+ "song_prompt":"🎵 Videodagi qoʻshiqni topib beraymi?",
+ "song_results":"🎵 Aniqlangan qoʻshiq: {title} — {artist}\\n\\nOʻzingizga yoqqan variantni tanlang:",
+ "song_downloading":"🎵 Tanlangan qoʻshiq tayyorlanmoqda...",
+ "song_sent":"✅ Qoʻshiq MP3 shaklida yuborildi. Uni telefoningizga saqlab, boshqa ilovalarda ham tinglashingiz mumkin.",
+ "menu_after_video":"👇 Video tayyor! Endi kerakli xizmatni tanlang:",
+ "menu_song":"🎵 Qoʻshiqni tanish","menu_video_note":"🎥 Dumaloq video xabar","menu_audio_download":"🎧 Audioni ajratish",
+ "menu_need_video":"Avval video havolasini yuboring yoki bot orqali video oling.",
+ "video_note_progress":"🎥 Dumaloq xabar tayyorlanmoqda...\\n{bar} {percent}%\\n{done} / {total}  •  Qoldi: ~{eta}",
+ "video_note_uploading":"🎥 Dumaloq xabar tayyor, Telegramga yuborilmoqda...\\n{bar} 95%\\n{done} / {total}",
+ "video_note_complete":"✅ Dumaloq video xabar tayyor!\\n{bar} 100%\\n{total} / {total}",
+ "audio_progress":"🎧 Audio fayl tayyorlanmoqda...","audio_caption":"🎧 Videodan ajratilgan audio","video_note_working":"🎥 Dumaloq video xabar tayyorlanmoqda..."
+});
+TEXTS["ru"].update({
+ "welcome":"Здравствуйте, {name}! 👋\\n\\n✨ Нужное видео теперь легко получить!\\nОтправьте ссылку на Instagram, TikTok, YouTube или публикацию Telegram — бот подготовит видео для вас. Для других сайтов доступен Super Download.\\n\\n🎵 Распознавание музыки — определяет песню из видео.\\n🎥 Видеосообщение — превращает видео в круглое сообщение Telegram.\\n🎧 Извлечь аудио — отправляет звук из видео отдельным аудиофайлом.\\n🌐 Super Download — работает со ссылками на другие сайты.\\n\\nОтправьте ссылку. Когда видео будет готово, сможете выбрать дополнительную функцию.",
+ "platform_status":"⏳ Проверяю ссылку и готовлю видео для отправки...",
+ "video_note_prompt":"🎥 Превратить это видео в круглое видеосообщение Telegram?",
+ "video_note_too_long":"Извините, это видео немного длинное для круглого сообщения. Подготовлю только его начальную часть. 🙂",
+ "video_note_sent":"Круглое видеосообщение отправлено! ✅",
+ "start_again":"⏳ Предыдущее видео ещё готовится. Пожалуйста, дождитесь завершения.",
+ "wait":"⏳ Предыдущее видео ещё готовится. Отправьте новую ссылку после завершения.",
+ "no_media":"По этой ссылке не удалось найти видео или файл.",
+ "audio_missing":"Аудио не найдено.","audio_sent":"Аудиофайл отправлен! 🎵",
+ "cancelled":"❌ Действие отменено.","cancel_started":"Отменяю действие.","nothing_cancel":"Нет активного действия для отмены.",
+ "promo":"@SkachatQr_bot — нужные видео и звук без лишних сложностей!",
+ "super_prompt":"🌐 Вы выбрали Super Download. Теперь отправьте ссылку на сайт или файл.",
+ "super_start":"🌐 Проверяю ссылку и подготавливаю файл для отправки...","super_progress":"🌐 Подготавливаю файл",
+ "song_prompt":"🎵 Найти песню из видео?",
+ "song_results":"🎵 Найденная песня: {title} — {artist}\\n\\nВыберите подходящую версию:",
+ "song_downloading":"🎵 Подготавливаю выбранную песню...",
+ "song_sent":"✅ Песня отправлена в формате MP3. Её можно сохранить на телефон и слушать в других приложениях.",
+ "menu_after_video":"👇 Видео готово! Выберите нужную функцию:",
+ "menu_song":"🎵 Распознать песню","menu_video_note":"🎥 Круглое видеосообщение","menu_audio_download":"🎧 Извлечь аудио",
+ "menu_need_video":"Сначала отправьте ссылку на видео или получите видео через бота.",
+ "video_note_progress":"🎥 Готовлю круглое сообщение...\\n{bar} {percent}%\\n{done} / {total}  •  Осталось: ~{eta}",
+ "video_note_uploading":"🎥 Круглое сообщение готово, отправляю в Telegram...\\n{bar} 95%\\n{done} / {total}",
+ "video_note_complete":"✅ Круглое видеосообщение готово!\\n{bar} 100%\\n{total} / {total}",
+ "audio_progress":"🎧 Подготавливаю аудиофайл...","audio_caption":"🎧 Аудио из видео","video_note_working":"🎥 Подготавливаю круглое видеосообщение..."
+});
+
+
 async def set_watermark_setting(enabled: bool, callback: CallbackQuery) -> None:
     global watermark_enabled
     if not ADMIN_ID or callback.from_user.id != ADMIN_ID:
@@ -934,6 +1018,8 @@ async def video_note_yes_handler(callback: CallbackQuery):
             note_path = Path(temp_dir) / "video_note.mp4"
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
             source_duration = float(getattr(video_media, "duration", 0) or 60)
+            if source_duration > 60:
+                await bot.send_message(callback.message.chat.id, tr(callback.from_user.id, "video_note_too_long"))
             note_duration = min(source_duration, 60.0)
             note_cmd = [
                 ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
@@ -1496,7 +1582,7 @@ async def menu_audio_download(message: Message) -> None:
     video_message_id = await get_last_video_for_menu(message)
     if not video_message_id:
         return
-    status = await message.answer("🎧 Audio tayarlanıp atır...")
+    status = await message.answer(tr(user_id, "audio_progress"))
     try:
         with tempfile.TemporaryDirectory(prefix="skachatqr_audio_") as temp_dir:
             archived_video = await user_client.get_messages(archive_chat_id, video_message_id)
@@ -1519,7 +1605,7 @@ async def menu_audio_download(message: Message) -> None:
             await bot.send_document(
                 chat_id=message.chat.id,
                 document=FSInputFile(str(audio_path), filename="audio_SkachatQr_bot.mp3"),
-                caption="🎧 Audio MP3",
+                caption=tr(user_id, "audio_caption"),
             )
         await safe_delete_message(status)
     except Exception:
@@ -1537,7 +1623,7 @@ async def menu_video_note(message: Message) -> None:
     video_message_id = await get_last_video_for_menu(message)
     if not video_message_id:
         return
-    status = await message.answer("🎥 Video xabar tayarlanıp atır...")
+    status = await message.answer(tr(user_id, "video_note_working"))
     try:
         with tempfile.TemporaryDirectory(prefix="skachatqr_video_note_") as temp_dir:
             archived_video = await user_client.get_messages(archive_chat_id, video_message_id)
@@ -1548,6 +1634,8 @@ async def menu_video_note(message: Message) -> None:
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
             video_meta = getattr(archived_video, "video", None)
             source_duration = float(getattr(video_meta, "duration", 0) or 60)
+            if source_duration > 60:
+                await message.answer(tr(user_id, "video_note_too_long"))
             note_duration = min(source_duration, 60.0)
             note_cmd = [
                 ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
