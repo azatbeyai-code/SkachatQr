@@ -837,7 +837,7 @@ TEXTS["ru"].update({
 
 # Final user-facing copy in all supported languages.
 TEXTS["kaa"].update({
- "welcome":"Assalawma aleykum, {name}! 👋\n\n✨ Kerekli nárseni tabıw endi ańsat!\nInstagram, TikTok, YouTube yamasa Telegram siltemesin jiberiń — bot sizge kerekli videonı tayarlap beredi. Basqa saytlar ushın Super Download xızmeti de bar.\n\n🎵 Qosıqtı tanıw — videodaǵı áwenge qulaq salıp, qosıqtıń atın tabadı.\n🎥 Domalaq video xabar — videonı Telegramnıń domalaq xabarı túrinde jiberedi.\n🎧 Dawıstı bólek alıw — videodaǵı dawıstı audio fayl etip beredi.\n🌐 Super Download — basqa saytlarǵa tiyisli siltemeler menen isleydi.\n\nSiltemeni jiberiń. Video kelgennen keyin qosımsha xızmetlerden birin tańlay alasız.",
+ "welcome":"Assalawma aleykum, {name}! 👋\n\n✨ Kerekli nárseni tabıw endi ańsat!\nInstagram, TikTok, YouTube yamasa Telegram siltemesin jiberiń — bot sizge kerekli videonı tayarlap beredi. Basqa saytlar ushın Super Download xızmeti de bar.\n\n🎵 Qosıqtı tanıw — videodaǵı áwenge qulaq salıp, qosıqtıń atın tabadı.\n🎥 Domalaq video xabar — videonı Telegramnıń domalaq xabarı túrinde jiberedi.\n🎧 Dawıstı bólek alıw — videodaǵı dawıstı audio fayl etip beredi.\n🌐 Super Download — basqa saytlarǵa tiyisli siltemeler menen isleydi.\n\nVideo tayın bolǵannan keyin qosımsha xızmetlerden birin tańlay alasız.",
  "video":"📥 Video sizge tayarlanıp atır","file":"📥 Fayl sizge tayarlanıp atır",
  "platform_status":"⏳ Silteme tekserilip, video sizge jetkeriliwge tayarlanıp atır...",
  "audio_prompt":"🎵 Videodaǵı dawıstı bólek etip jiberip bereyinbe?",
@@ -865,7 +865,7 @@ TEXTS["kaa"].update({
  "audio_progress":"🎧 Dawıs faylı tayarlanıp atır...","audio_caption":"🎧 Videodan alınǵan dawıs","video_note_working":"🎥 Domalaq video xabar tayarlanıp atır..."
 });
 TEXTS["uz"].update({
- "welcome":"Assalomu alaykum, {name}! 👋\n\n✨ Kerakli videoni topish endi oson!\nInstagram, TikTok, YouTube yoki Telegram havolasini yuboring — bot videoni sizga tayyorlab beradi. Boshqa saytlar uchun Super Download ham mavjud.\n\n🎵 Qoʻshiqni tanish — videodagi musiqani aniqlaydi.\n🎥 Dumaloq video xabar — videoni Telegram dumaloq xabari shaklida yuboradi.\n🎧 Audioni ajratish — videodagi ovozni alohida audio fayl qilib beradi.\n🌐 Super Download — boshqa saytlardagi havolalar bilan ishlaydi.\n\nHavolani yuboring. Video tayyor boʻlgach, qoʻshimcha xizmatlardan birini tanlashingiz mumkin.",
+ "welcome":"Assalomu alaykum, {name}! 👋\n\n✨ Kerakli videoni topish endi oson!\nInstagram, TikTok, YouTube yoki Telegram havolasini yuboring — bot videoni sizga tayyorlab beradi. Boshqa saytlar uchun Super Download ham mavjud.\n\n🎵 Qoʻshiqni tanish — videodagi musiqani aniqlaydi.\n🎥 Dumaloq video xabar — videoni Telegram dumaloq xabari shaklida yuboradi.\n🎧 Audioni ajratish — videodagi ovozni alohida audio fayl qilib beradi.\n🌐 Super Download — boshqa saytlardagi havolalar bilan ishlaydi.\n\nVideo tayyor boʻlgach, qoʻshimcha xizmatlardan birini tanlashingiz mumkin.",
  "video":"📥 Video siz uchun tayyorlanmoqda","file":"📥 Fayl siz uchun tayyorlanmoqda",
  "platform_status":"⏳ Havola tekshirilib, video sizga yuborish uchun tayyorlanmoqda...",
  "video_note_prompt":"🎥 Bu videoni Telegram dumaloq xabariga aylantirib beraymi?",
@@ -892,7 +892,7 @@ TEXTS["uz"].update({
  "audio_progress":"🎧 Audio fayl tayyorlanmoqda...","audio_caption":"🎧 Videodan ajratilgan audio","video_note_working":"🎥 Dumaloq video xabar tayyorlanmoqda..."
 });
 TEXTS["ru"].update({
- "welcome":"Здравствуйте, {name}! 👋\n\n✨ Нужное видео теперь легко получить!\nОтправьте ссылку на Instagram, TikTok, YouTube или публикацию Telegram — бот подготовит видео для вас. Для других сайтов доступен Super Download.\n\n🎵 Распознавание музыки — определяет песню из видео.\n🎥 Видеосообщение — превращает видео в круглое сообщение Telegram.\n🎧 Извлечь аудио — отправляет звук из видео отдельным аудиофайлом.\n🌐 Super Download — работает со ссылками на другие сайты.\n\nОтправьте ссылку. Когда видео будет готово, сможете выбрать дополнительную функцию.",
+ "welcome":"Здравствуйте, {name}! 👋\n\n✨ Нужное видео теперь легко получить!\nОтправьте ссылку на Instagram, TikTok, YouTube или публикацию Telegram — бот подготовит видео для вас. Для других сайтов доступен Super Download.\n\n🎵 Распознавание музыки — определяет песню из видео.\n🎥 Видеосообщение — превращает видео в круглое сообщение Telegram.\n🎧 Извлечь аудио — отправляет звук из видео отдельным аудиофайлом.\n🌐 Super Download — работает со ссылками на другие сайты.\n\nКогда видео будет готово, сможете выбрать дополнительную функцию.",
  "platform_status":"⏳ Проверяю ссылку и готовлю видео для отправки...",
  "video_note_prompt":"🎥 Превратить это видео в круглое видеосообщение Telegram?",
  "video_note_too_long":"Извините, это видео немного длинное для круглого сообщения. Подготовлю только его начальную часть. 🙂",
@@ -1227,7 +1227,6 @@ async def handle_platform_link(message: Message, url: str):
     task = asyncio.current_task()
     active_downloads[user_id] = task
     status = await message.answer(tr(user_id, "platform_status"), reply_markup=cancel_keyboard(user_id))
-    sticker_message = await send_loading_sticker(message)
     chat_action_task = asyncio.create_task(keep_chat_action(message.chat.id, ChatAction.TYPING))
     try:
         if not archive_chat_id:
@@ -1339,11 +1338,6 @@ async def handle_platform_link(message: Message, url: str):
             await chat_action_task
         except asyncio.CancelledError:
             pass
-        if sticker_message:
-            try:
-                await bot.delete_message(message.chat.id, sticker_message.message_id)
-            except Exception:
-                logger.debug("Could not remove temporary loading sticker.", exc_info=True)
         if active_downloads.get(user_id) is task:
             active_downloads.pop(user_id, None)
 
@@ -1357,7 +1351,6 @@ async def handle_super_download_link(message: Message, url: str):
         tr(user_id, "super_start"),
         reply_markup=cancel_keyboard(user_id),
     )
-    sticker_message = await send_loading_sticker(message)
     chat_action_task = asyncio.create_task(keep_chat_action(message.chat.id, ChatAction.TYPING))
     try:
         if not archive_chat_id:
@@ -1499,11 +1492,6 @@ async def handle_super_download_link(message: Message, url: str):
             await chat_action_task
         except asyncio.CancelledError:
             pass
-        if sticker_message:
-            try:
-                await bot.delete_message(message.chat.id, sticker_message.message_id)
-            except Exception:
-                logger.debug("Could not remove temporary loading sticker.", exc_info=True)
         if active_downloads.get(user_id) is task:
             active_downloads.pop(user_id, None)
 
@@ -1513,7 +1501,7 @@ async def get_last_video_for_menu(message: Message) -> int | None:
     user_id = message.from_user.id
     video_message_id = last_video_requests.get(user_id)
     if not video_message_id:
-        await message.answer(tr(user_id, "menu_need_video"), reply_markup=ReplyKeyboardRemove())
+        await message.answer("", reply_markup=ReplyKeyboardRemove())
         return None
     return video_message_id
 
@@ -1714,7 +1702,7 @@ async def main_menu_button_handler(message: Message):
         await message.answer(
             tr(user_id, "welcome").format(name=display_name)
             + ("\n\n📢 " + tr(user_id, "promo") if watermark_enabled else ""),
-            reply_markup=main_menu_keyboard(user_id),
+            reply_markup=ReplyKeyboardRemove(),
         )
     elif text in {
         tr(user_id, "menu_song"),
@@ -1753,7 +1741,6 @@ async def link_handler(message: Message):
         if url_match:
             await handle_super_download_link(message, url_match.group(0).rstrip(".,);]"))
             return
-        await message.answer(tr(user_id, "bad_link"))
         return
 
     if not archive_chat_id:
@@ -1764,7 +1751,6 @@ async def link_handler(message: Message):
     current_task = asyncio.current_task()
     active_downloads[user_id] = current_task
     status = await message.answer(tr(user_id, "checking"), reply_markup=cancel_keyboard(user_id))
-    sticker_message = await send_loading_sticker(message)
     chat_action_task = asyncio.create_task(keep_chat_action(message.chat.id, ChatAction.TYPING))
 
     try:
@@ -1900,11 +1886,6 @@ async def link_handler(message: Message):
             await chat_action_task
         except asyncio.CancelledError:
             pass
-        if sticker_message:
-            try:
-                await bot.delete_message(message.chat.id, sticker_message.message_id)
-            except Exception:
-                logger.debug("Could not remove temporary loading sticker.", exc_info=True)
         if active_downloads.get(user_id) is current_task:
             active_downloads.pop(user_id, None)
 
