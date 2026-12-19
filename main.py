@@ -176,21 +176,30 @@ TEXTS["kaa"].update({
     "menu_video_note":"🎥 Video xabar",
     "menu_audio_download":"🎧 Audio skachat",
     "menu_main":"🏠 Bas menyuǵa qaytıw",
-    "menu_need_video":"Aldın video júkleń yamasa Telegram video siltemesin jiberiń."
+    "menu_need_video":"Aldın video júkleń yamasa Telegram video siltemesin jiberiń.",
+    "video_note_progress":"🎥 Video xabar tayarlanıp atır...\n{bar} {percent}%\n{done} / {total}  •  Qalıwı: ~{eta}",
+    "video_note_uploading":"🎥 Video xabar tayar, Telegramǵa jiberilip atır...\n{bar} 95%\n{done} / {total}",
+    "video_note_complete":"✅ Video xabar tayyar!\n{bar} 100%\n{total} / {total}"
 })
 TEXTS["uz"].update({
     "menu_song":"🎵 Audio qidirish",
     "menu_video_note":"🎥 Video xabar",
     "menu_audio_download":"🎧 Audioni yuklab olish",
     "menu_main":"🏠 Bosh menyuga qaytish",
-    "menu_need_video":"Avval video yuklang yoki Telegram video havolasini yuboring."
+    "menu_need_video":"Avval video yuklang yoki Telegram video havolasini yuboring.",
+    "video_note_progress":"🎥 Video xabar tayyorlanmoqda...\n{bar} {percent}%\n{done} / {total}  •  Qolgan vaqt: ~{eta}",
+    "video_note_uploading":"🎥 Video xabar tayyor, Telegramga yuborilmoqda...\n{bar} 95%\n{done} / {total}",
+    "video_note_complete":"✅ Video xabar tayyor!\n{bar} 100%\n{total} / {total}"
 })
 TEXTS["ru"].update({
     "menu_song":"🎵 Найти музыку",
     "menu_video_note":"🎥 Видеосообщение",
     "menu_audio_download":"🎧 Скачать аудио",
     "menu_main":"🏠 Главное меню",
-    "menu_need_video":"Сначала загрузите видео или отправьте ссылку на видео в Telegram."
+    "menu_need_video":"Сначала загрузите видео или отправьте ссылку на видео в Telegram.",
+    "video_note_progress":"🎥 Подготавливаю видеосообщение...\n{bar} {percent}%\n{done} / {total}  •  Осталось: ~{eta}",
+    "video_note_uploading":"🎥 Видеосообщение готово, отправляю в Telegram...\n{bar} 95%\n{done} / {total}",
+    "video_note_complete":"✅ Видеосообщение готово!\n{bar} 100%\n{total} / {total}"
 })
 
 
@@ -368,14 +377,17 @@ async def run_ffmpeg_with_progress(
                         max(0.0, total_duration - processed_seconds) / speed
                         if speed > 0 else 0
                     )
-                    text = (
-                        f"🎥 Video xabar tayarlanıp atır...\n"
-                        f"{progress_bar(percent)} {percent}%\n"
-                        f"{format_clock(processed_seconds)} / {format_clock(total_duration)}"
-                        f"  •  Qalıwı: ~{format_clock(remaining)}"
+                    text = tr(user_id, "video_note_progress").format(
+                        bar=progress_bar(percent),
+                        percent=percent,
+                        done=format_clock(processed_seconds),
+                        total=format_clock(total_duration),
+                        eta=format_clock(remaining),
                     )
                     try:
                         await status.edit_text(text, reply_markup=None)
+                    except TelegramRetryAfter as exc:
+                        await asyncio.sleep(min(float(exc.retry_after), 2.0))
                     except TelegramBadRequest as exc:
                         if "message is not modified" not in str(exc).lower():
                             logger.debug("Video-note progress edit skipped: %s", exc)
@@ -398,13 +410,16 @@ async def run_ffmpeg_with_progress(
         return
     try:
         await status.edit_text(
-            f"🎥 Video xabar tayarlanıp atır...\n{progress_bar(100)} 100%\n"
-            f"{format_clock(total_duration)} / {format_clock(total_duration)}  •  Tayyar!",
+            tr(user_id, "video_note_uploading").format(
+                bar=progress_bar(95),
+                done=format_clock(total_duration),
+                total=format_clock(total_duration),
+            ),
             reply_markup=None,
         )
     except TelegramBadRequest as exc:
         if "message is not modified" not in str(exc).lower():
-            logger.debug("Could not show completed video-note progress: %s", exc)
+            logger.debug("Could not show video-note upload status: %s", exc)
 
 def cancel_keyboard(user_id: int | None = None) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[
@@ -835,6 +850,12 @@ async def video_note_yes_handler(callback: CallbackQuery):
             await bot.send_video_note(
                 chat_id=callback.message.chat.id,
                 video_note=FSInputFile(str(note_path)),
+            )
+            await callback.message.edit_text(
+                tr(callback.from_user.id, "video_note_complete").format(
+                    bar=progress_bar(100), total=format_clock(note_duration)
+                ),
+                reply_markup=None,
             )
 
         pending_video_note_requests.pop(video_message_id, None)
@@ -1419,6 +1440,13 @@ async def menu_video_note(message: Message) -> None:
             if not note_path.is_file() or not note_path.stat().st_size:
                 raise RuntimeError("Video-note conversion produced no output file.")
             await bot.send_video_note(chat_id=message.chat.id, video_note=FSInputFile(str(note_path)))
+        await status.edit_text(
+            tr(user_id, "video_note_complete").format(
+                bar=progress_bar(100), total=format_clock(note_duration)
+            ),
+            reply_markup=None,
+        )
+        await asyncio.sleep(1)
         await safe_delete_message(status)
     except Exception:
         error = traceback.format_exc()
