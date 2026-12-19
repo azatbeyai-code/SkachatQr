@@ -801,10 +801,10 @@ TEXTS["ru"].update({
 
 # Final user-facing copy in all supported languages.
 TEXTS["kaa"].update({
- "welcome":"Assalawma aleykum, {name}! 👋\\n\\n✨ Kerekli nárseni tabıw endi ańsat!\\nInstagram, TikTok, YouTube yamasa Telegram siltemesin jiberiń — bot sizge kerekli videonı tayarlap beredi. Basqa saytlar ushın Super Download xızmeti de bar.\\n\\n🎵 Qosıqtı tanıw — videodaǵı áwenge qulaq salıp, qosıqtıń atın tabadı.\\n🎥 Domalaq video xabar — videonı Telegramnıń domalaq xabarı túrinde jiberedi.\\n🎧 Dawıstı bólek alıw — videodaǵı dawıstı audio fayl etip beredi.\\n🌐 Super Download — basqa saytlarǵa tiyisli siltemeler menen isleydi.\\n\\nSiltemeni jiberiń. Video kelgennen keyin qosımsha xızmetlerden birin tańlay alasız.",
+ "welcome":"Assalawma aleykum, {name}! 👋\n\n✨ Kerekli nárseni tabıw endi ańsat!\nInstagram, TikTok, YouTube yamasa Telegram siltemesin jiberiń — bot sizge kerekli videonı tayarlap beredi. Basqa saytlar ushın Super Download xızmeti de bar.\n\n🎵 Qosıqtı tanıw — videodaǵı áwenge qulaq salıp, qosıqtıń atın tabadı.\n🎥 Domalaq video xabar — videonı Telegramnıń domalaq xabarı túrinde jiberedi.\n🎧 Dawıstı bólek alıw — videodaǵı dawıstı audio fayl etip beredi.\n🌐 Super Download — basqa saytlarǵa tiyisli siltemeler menen isleydi.\n\nSiltemeni jiberiń. Video kelgennen keyin qosımsha xızmetlerden birin tańlay alasız.",
  "video":"📥 Video sizge tayarlanıp atır","file":"📥 Fayl sizge tayarlanıp atır",
  "platform_status":"⏳ Silteme tekserilip, video sizge jetkeriliwge tayarlanıp atır...",
- "audio_prompt":"🎵 Videodaǵı dawıstı bólek etip jiberейинbe?",
+ "audio_prompt":"🎵 Videodaǵı dawıstı bólek etip jiberip bereyinbe?",
  "video_note_prompt":"🎥 Bul videonı Telegramnıń domalaq video xabarı etip jiberip bereyinbe?",
  "video_note_too_long":"Keshiriń, bul video domalaq xabar ushın biraz uzın eken. Onıń bas bólimin ǵana tayarlap beremen. 🙂",
  "video_note_sent":"Domalaq video xabar jiberildi! ✅",
@@ -817,19 +817,19 @@ TEXTS["kaa"].update({
  "super_prompt":"🌐 Super Download tańlandı. Endi sayt yamasa fayl siltemesin jiberiń.",
  "super_start":"🌐 Silteme tekserilip, fayl sizge tayarlanıp atır...","super_progress":"🌐 Fayl tayarlanıp atır",
  "song_prompt":"🎵 Videodaǵı qosıqtı tawıp bereyinbe?","song_searching":"🔎 Videodaǵı qosıq anıqlanıp atır...",
- "song_results":"🎵 Anıqlanǵan qosıq: {title} — {artist}\\n\\nÓzińizge unagan nusqanı tańlań:",
+ "song_results":"🎵 Anıqlanǵan qosıq: {title} — {artist}\n\nÓzińizge unagan nusqanı tańlań:",
  "song_downloading":"🎵 Tańlaǵan qosıǵıńız tayarlanıp atır...",
  "song_sent":"✅ Qosıq MP3 túrinde jiberildi. Onı telefonda saqlap, basqa qosımshalarda da tıńlay alasız.",
  "menu_after_video":"👇 Video tayın! Endi qaysı xızmet kerek ekenin tańlań:",
  "menu_song":"🎵 Qosıqtı tanıw","menu_video_note":"🎥 Domalaq video xabar","menu_audio_download":"🎧 Dawıstı bólek alıw",
  "menu_need_video":"Aldın video siltemesin jiberiń yamasa bot arqalı video alıń.",
- "video_note_progress":"🎥 Domalaq xabar tayarlanıp atır...\\n{bar} {percent}%\\n{done} / {total}  •  Qalıwı: ~{eta}",
- "video_note_uploading":"🎥 Domalaq xabar tayar, Telegramǵa jiberilip atır...\\n{bar} 95%\\n{done} / {total}",
- "video_note_complete":"✅ Domalaq video xabar tayın!\\n{bar} 100%\\n{total} / {total}",
+ "video_note_progress":"🎥 Domalaq xabar tayarlanıp atır...\n{bar} {percent}%\n{done} / {total}  •  Qalıwı: ~{eta}",
+ "video_note_uploading":"🎥 Domalaq xabar tayar, Telegramǵa jiberilip atır...\n{bar} 95%\n{done} / {total}",
+ "video_note_complete":"✅ Domalaq video xabar tayın!\n{bar} 100%\n{total} / {total}",
  "audio_progress":"🎧 Dawıs faylı tayarlanıp atır...","audio_caption":"🎧 Videodan alınǵan dawıs","video_note_working":"🎥 Domalaq video xabar tayarlanıp atır..."
 });
 TEXTS["uz"].update({
- "welcome":"Assalomu alaykum, {name}! 👋\\n\\n✨ Kerakli videoni topish endi oson!\\nInstagram, TikTok, YouTube yoki Telegram havolasini yuboring — bot videoni sizga tayyorlab beradi. Boshqa saytlar uchun Super Download ham mavjud.\\n\\n🎵 Qoʻshiqni tanish — videodagi musiqani aniqlaydi.\\n🎥 Dumaloq video xabar — videoni Telegram dumaloq xabari shaklida yuboradi.\\n🎧 Audioni ajratish — videodagi ovozni alohida audio fayl qilib beradi.\\n🌐 Super Download — boshqa saytlardagi havolalar bilan ishlaydi.\\n\\nHavolani yuboring. Video tayyor boʻlgach, qoʻshimcha xizmatlardan birini tanlashingiz mumkin.",
+ "welcome":"Assalomu alaykum, {name}! 👋\n\n✨ Kerakli videoni topish endi oson!\nInstagram, TikTok, YouTube yoki Telegram havolasini yuboring — bot videoni sizga tayyorlab beradi. Boshqa saytlar uchun Super Download ham mavjud.\n\n🎵 Qoʻshiqni tanish — videodagi musiqani aniqlaydi.\n🎥 Dumaloq video xabar — videoni Telegram dumaloq xabari shaklida yuboradi.\n🎧 Audioni ajratish — videodagi ovozni alohida audio fayl qilib beradi.\n🌐 Super Download — boshqa saytlardagi havolalar bilan ishlaydi.\n\nHavolani yuboring. Video tayyor boʻlgach, qoʻshimcha xizmatlardan birini tanlashingiz mumkin.",
  "video":"📥 Video siz uchun tayyorlanmoqda","file":"📥 Fayl siz uchun tayyorlanmoqda",
  "platform_status":"⏳ Havola tekshirilib, video sizga yuborish uchun tayyorlanmoqda...",
  "video_note_prompt":"🎥 Bu videoni Telegram dumaloq xabariga aylantirib beraymi?",
@@ -844,19 +844,19 @@ TEXTS["uz"].update({
  "super_prompt":"🌐 Super Download tanlandi. Endi sayt yoki fayl havolasini yuboring.",
  "super_start":"🌐 Havola tekshirilib, fayl siz uchun tayyorlanmoqda...","super_progress":"🌐 Fayl tayyorlanmoqda",
  "song_prompt":"🎵 Videodagi qoʻshiqni topib beraymi?",
- "song_results":"🎵 Aniqlangan qoʻshiq: {title} — {artist}\\n\\nOʻzingizga yoqqan variantni tanlang:",
+ "song_results":"🎵 Aniqlangan qoʻshiq: {title} — {artist}\n\nOʻzingizga yoqqan variantni tanlang:",
  "song_downloading":"🎵 Tanlangan qoʻshiq tayyorlanmoqda...",
  "song_sent":"✅ Qoʻshiq MP3 shaklida yuborildi. Uni telefoningizga saqlab, boshqa ilovalarda ham tinglashingiz mumkin.",
  "menu_after_video":"👇 Video tayyor! Endi kerakli xizmatni tanlang:",
  "menu_song":"🎵 Qoʻshiqni tanish","menu_video_note":"🎥 Dumaloq video xabar","menu_audio_download":"🎧 Audioni ajratish",
  "menu_need_video":"Avval video havolasini yuboring yoki bot orqali video oling.",
- "video_note_progress":"🎥 Dumaloq xabar tayyorlanmoqda...\\n{bar} {percent}%\\n{done} / {total}  •  Qoldi: ~{eta}",
- "video_note_uploading":"🎥 Dumaloq xabar tayyor, Telegramga yuborilmoqda...\\n{bar} 95%\\n{done} / {total}",
- "video_note_complete":"✅ Dumaloq video xabar tayyor!\\n{bar} 100%\\n{total} / {total}",
+ "video_note_progress":"🎥 Dumaloq xabar tayyorlanmoqda...\n{bar} {percent}%\n{done} / {total}  •  Qoldi: ~{eta}",
+ "video_note_uploading":"🎥 Dumaloq xabar tayyor, Telegramga yuborilmoqda...\n{bar} 95%\n{done} / {total}",
+ "video_note_complete":"✅ Dumaloq video xabar tayyor!\n{bar} 100%\n{total} / {total}",
  "audio_progress":"🎧 Audio fayl tayyorlanmoqda...","audio_caption":"🎧 Videodan ajratilgan audio","video_note_working":"🎥 Dumaloq video xabar tayyorlanmoqda..."
 });
 TEXTS["ru"].update({
- "welcome":"Здравствуйте, {name}! 👋\\n\\n✨ Нужное видео теперь легко получить!\\nОтправьте ссылку на Instagram, TikTok, YouTube или публикацию Telegram — бот подготовит видео для вас. Для других сайтов доступен Super Download.\\n\\n🎵 Распознавание музыки — определяет песню из видео.\\n🎥 Видеосообщение — превращает видео в круглое сообщение Telegram.\\n🎧 Извлечь аудио — отправляет звук из видео отдельным аудиофайлом.\\n🌐 Super Download — работает со ссылками на другие сайты.\\n\\nОтправьте ссылку. Когда видео будет готово, сможете выбрать дополнительную функцию.",
+ "welcome":"Здравствуйте, {name}! 👋\n\n✨ Нужное видео теперь легко получить!\nОтправьте ссылку на Instagram, TikTok, YouTube или публикацию Telegram — бот подготовит видео для вас. Для других сайтов доступен Super Download.\n\n🎵 Распознавание музыки — определяет песню из видео.\n🎥 Видеосообщение — превращает видео в круглое сообщение Telegram.\n🎧 Извлечь аудио — отправляет звук из видео отдельным аудиофайлом.\n🌐 Super Download — работает со ссылками на другие сайты.\n\nОтправьте ссылку. Когда видео будет готово, сможете выбрать дополнительную функцию.",
  "platform_status":"⏳ Проверяю ссылку и готовлю видео для отправки...",
  "video_note_prompt":"🎥 Превратить это видео в круглое видеосообщение Telegram?",
  "video_note_too_long":"Извините, это видео немного длинное для круглого сообщения. Подготовлю только его начальную часть. 🙂",
@@ -870,15 +870,15 @@ TEXTS["ru"].update({
  "super_prompt":"🌐 Вы выбрали Super Download. Теперь отправьте ссылку на сайт или файл.",
  "super_start":"🌐 Проверяю ссылку и подготавливаю файл для отправки...","super_progress":"🌐 Подготавливаю файл",
  "song_prompt":"🎵 Найти песню из видео?",
- "song_results":"🎵 Найденная песня: {title} — {artist}\\n\\nВыберите подходящую версию:",
+ "song_results":"🎵 Найденная песня: {title} — {artist}\n\nВыберите подходящую версию:",
  "song_downloading":"🎵 Подготавливаю выбранную песню...",
  "song_sent":"✅ Песня отправлена в формате MP3. Её можно сохранить на телефон и слушать в других приложениях.",
  "menu_after_video":"👇 Видео готово! Выберите нужную функцию:",
  "menu_song":"🎵 Распознать песню","menu_video_note":"🎥 Круглое видеосообщение","menu_audio_download":"🎧 Извлечь аудио",
  "menu_need_video":"Сначала отправьте ссылку на видео или получите видео через бота.",
- "video_note_progress":"🎥 Готовлю круглое сообщение...\\n{bar} {percent}%\\n{done} / {total}  •  Осталось: ~{eta}",
- "video_note_uploading":"🎥 Круглое сообщение готово, отправляю в Telegram...\\n{bar} 95%\\n{done} / {total}",
- "video_note_complete":"✅ Круглое видеосообщение готово!\\n{bar} 100%\\n{total} / {total}",
+ "video_note_progress":"🎥 Готовлю круглое сообщение...\n{bar} {percent}%\n{done} / {total}  •  Осталось: ~{eta}",
+ "video_note_uploading":"🎥 Круглое сообщение готово, отправляю в Telegram...\n{bar} 95%\n{done} / {total}",
+ "video_note_complete":"✅ Круглое видеосообщение готово!\n{bar} 100%\n{total} / {total}",
  "audio_progress":"🎧 Подготавливаю аудиофайл...","audio_caption":"🎧 Аудио из видео","video_note_working":"🎥 Подготавливаю круглое видеосообщение..."
 });
 
