@@ -173,6 +173,7 @@ def remember_last_video_request(user_id: int, archive_message_id: int) -> None:
 
 
 TEXTS["kaa"].update({
+    "menu_after_video":"👇 Video júklendi. Xızmetti tańlań:",
     "menu_song":"🎵 Audio izlew",
     "menu_video_note":"🎥 Video xabar",
     "menu_audio_download":"🎧 Audio skachat",
@@ -183,6 +184,7 @@ TEXTS["kaa"].update({
     "video_note_complete":"✅ Video xabar tayyar!\n{bar} 100%\n{total} / {total}"
 })
 TEXTS["uz"].update({
+    "menu_after_video":"👇 Video yuklandi. Xizmatni tanlang:",
     "menu_song":"🎵 Audio qidirish",
     "menu_video_note":"🎥 Video xabar",
     "menu_audio_download":"🎧 Audioni yuklab olish",
@@ -193,6 +195,7 @@ TEXTS["uz"].update({
     "video_note_complete":"✅ Video xabar tayyor!\n{bar} 100%\n{total} / {total}"
 })
 TEXTS["ru"].update({
+    "menu_after_video":"👇 Видео загружено. Выберите действие:",
     "menu_song":"🎵 Найти музыку",
     "menu_video_note":"🎥 Видеосообщение",
     "menu_audio_download":"🎧 Скачать аудио",
@@ -712,7 +715,6 @@ async def start_handler(message: Message):
     await message.answer(
         tr(user_id, "welcome").format(name=display_name)
         + ("\n\n📢 " + tr(user_id, "promo") if watermark_enabled else ""),
-        reply_markup=main_menu_keyboard(user_id),
     )
 
 
@@ -739,7 +741,6 @@ async def language_callback_handler(callback: CallbackQuery):
         await callback.message.answer(
             tr(callback.from_user.id, "welcome").format(name=callback.from_user.full_name)
             + ("\n\n📢 " + tr(callback.from_user.id, "promo") if watermark_enabled else ""),
-            reply_markup=main_menu_keyboard(callback.from_user.id),
         )
     await callback.answer()
 
@@ -1193,8 +1194,8 @@ async def handle_platform_link(message: Message, url: str):
                 message_id=archived.id, caption=promo,
             )
             await update_progress(status, "video", 100, 100)
-            # The optional actions now live in the persistent Telegram menu.
         await safe_delete_message(status)
+        await message.answer(tr(user_id, "menu_after_video"), reply_markup=main_menu_keyboard(user_id))
     except asyncio.CancelledError:
         try:
             await status.edit_text(tr(user_id, "cancelled"), reply_markup=None)
@@ -1354,6 +1355,8 @@ async def handle_super_download_link(message: Message, url: str):
                     remember_last_video_request(user_id, archived.id)
             await update_progress(status, "super_progress", 100, 100)
         await safe_delete_message(status)
+        if archived is not None and is_video:
+            await message.answer(tr(user_id, "menu_after_video"), reply_markup=main_menu_keyboard(user_id))
     except asyncio.CancelledError:
         try:
             await status.edit_text(tr(user_id, "cancelled"), reply_markup=None)
@@ -1749,6 +1752,8 @@ async def link_handler(message: Message):
                 remember_last_video_request(user_id, archived.id)
 
         await safe_delete_message(status)
+        if video_media:
+            await message.answer(tr(user_id, "menu_after_video"), reply_markup=main_menu_keyboard(user_id))
 
     except asyncio.CancelledError:
         try:
