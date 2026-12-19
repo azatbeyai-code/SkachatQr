@@ -274,6 +274,7 @@ pending_song_choices: dict[tuple[int, int], list[dict]] = {}
 active_menu_actions: dict[int, str] = {}
 error_report_groups: dict[tuple[int, str], dict] = {}
 error_report_locks: dict[tuple[int, str], asyncio.Lock] = {}
+copyable_errors: dict[int, str] = {}  # archive traceback message ID -> full traceback
 PLATFORM_URL_RE = re.compile(r"https?://(?:www\.)?(?:youtube\.com|youtu\.be|m\.youtube\.com|instagram\.com|tiktok\.com|vm\.tiktok\.com|vt\.tiktok\.com)/[^\s]+", re.IGNORECASE)
 
 
@@ -389,21 +390,54 @@ async def report_error_to_archive(
                     group["header_message_id"] = header.message_id
 
             error_number = len(group["errors"])
-            for index, chunk in enumerate(split_trace(traceback_text), start=1):
+            trace_chunks = split_trace(traceback_text)
+            for index, chunk in enumerate(trace_chunks, start=1):
                 prefix = f"TRACEBACK #{error_number} | {service}\n"
                 if index > 1:
                     prefix = f"TRACEBACK #{error_number} — DAWAMI {index}\n"
-                await bot.send_message(
+                markup = None
+                if index == len(trace_chunks):
+                    markup = InlineKeyboardMarkup(inline_keyboard=[[
+                        InlineKeyboardButton(
+                            text="📋 Qátelikti kóshiriw / Copy error",
+                            callback_data="copy_error",
+                        )
+                    ]])
+                sent_trace = await bot.send_message(
                     chat_id=archive_chat_id,
                     text=f"{html.escape(prefix)}\n<pre><code>{html.escape(chunk)}</code></pre>",
                     parse_mode="HTML",
                     disable_web_page_preview=True,
                     reply_to_message_id=group["header_message_id"],
                     allow_sending_without_reply=True,
+                    reply_markup=markup,
                 )
+                if index == len(trace_chunks):
+                    copyable_errors[sent_trace.message_id] = traceback_text
         except Exception:
             logger.exception("Qátelikti arxiv kanalına toparlap jiberiw múmkin bolmadı.")
             logger.error("Original traceback for %s: %s", service, traceback_text)
+
+
+@dp.callback_query(F.data == "copy_error")
+async def copy_error_handler(callback: CallbackQuery) -> None:
+    if not ADMIN_ID or callback.from_user.id != ADMIN_ID:
+        await callback.answer("Bul túyme tek admin ushın.", show_alert=True)
+        return
+    source_message_id = callback.message.message_id if callback.message else 0
+    error_text = copyable_errors.get(source_message_id)
+    if not error_text:
+        await callback.answer("Qátelik mátini tabılmadı. Arxivtegi xabardıń ózinen kóshirip alıń.", show_alert=True)
+        return
+    try:
+        chunks = [error_text[i:i + 3800] for i in range(0, len(error_text), 3800)] or ["Qátelik maǵlıwmatı joq."]
+        for index, chunk in enumerate(chunks, start=1):
+            prefix = f"📋 QÁTЕLIKTI KÓSHIRIW ({index}/{len(chunks)})\\n" if len(chunks) > 1 else "📋 QÁTЕLIKTI KÓSHIRIW\\n"
+            await bot.send_message(chat_id=ADMIN_ID, text=prefix + chunk, parse_mode=None)
+        await callback.answer("Tolıq qátelik jeke xabarǵa jiberildi.")
+    except Exception:
+        logger.exception("Could not send copied traceback to admin.")
+        await callback.answer("Qátelikti jiberiw múmkin bolmadı.", show_alert=True)
 
 
 async def safe_delete_message(message: Message | None) -> bool:
