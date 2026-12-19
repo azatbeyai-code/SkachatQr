@@ -253,7 +253,6 @@ archive_chat_id = None
 active_downloads: dict[int, asyncio.Task] = {}
 pending_audio_requests: dict[int, int] = {}  # archive audio message ID -> requesting user ID
 pending_video_note_requests: dict[int, int] = {}  # archive video message ID -> requesting user ID
-pending_song_requests: dict[int, int] = {}  # archive video message ID -> requesting user ID
 pending_song_choices: dict[tuple[int, int], list[dict]] = {}
 PLATFORM_URL_RE = re.compile(r"https?://(?:www\.)?(?:youtube\.com|youtu\.be|m\.youtube\.com|instagram\.com|tiktok\.com|vm\.tiktok\.com|vt\.tiktok\.com)/[^\s]+", re.IGNORECASE)
 
@@ -753,15 +752,6 @@ async def video_note_no_handler(callback: CallbackQuery):
 
 
 
-async def offer_song_recognition(message: Message, user_id: int, video_message_id: int) -> None:
-    pending_song_requests[video_message_id] = user_id
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text=tr(user_id, "song_yes"), callback_data=f"song_find:{video_message_id}"),
-        InlineKeyboardButton(text=tr(user_id, "song_no"), callback_data=f"song_no:{video_message_id}"),
-    ]])
-    await message.answer(tr(user_id, "song_prompt"), reply_markup=keyboard)
-
-
 def youtube_search_options(temp_dir: str, download: bool = False) -> dict:
     return {
         "outtmpl": os.path.join(temp_dir, "song.%(ext)s"),
@@ -781,102 +771,6 @@ def youtube_search_options(temp_dir: str, download: bool = False) -> dict:
             },
         },
     }
-
-
-@dp.callback_query(F.data.startswith("song_find:"))
-async def song_find_yes_handler(callback: CallbackQuery):
-    try:
-        video_message_id = int(callback.data.split(":", 1)[1])
-    except (ValueError, AttributeError):
-        await callback.answer()
-        return
-    user_id = callback.from_user.id
-    if pending_song_requests.get(video_message_id) != user_id:
-        await callback.answer(tr(user_id, "not_yours"), show_alert=True)
-        return
-
-    await callback.answer()
-    prompt = callback.message
-    await prompt.edit_text(tr(user_id, "song_searching"))
-    try:
-        with tempfile.TemporaryDirectory(prefix="skachatqr_shazam_") as temp_dir:
-            archived_video = await user_client.get_messages(archive_chat_id, video_message_id)
-            video_path = await user_client.download_media(archived_video, file_name=f"{temp_dir}/")
-            if not video_path or not Path(video_path).is_file():
-                raise RuntimeError("Could not download archived video for song recognition.")
-
-            audio_path = Path(temp_dir) / "recognition_audio.mp3"
-            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-            extract_cmd = [
-                ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-                "-i", str(video_path), "-vn", "-map", "0:a:0",
-                "-t", "90", "-ac", "1", "-ar", "44100",
-                "-codec:a", "libmp3lame", "-q:a", "3", str(audio_path),
-            ]
-            process = await asyncio.create_subprocess_exec(
-                *extract_cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-            )
-            _, extract_error = await process.communicate()
-            if process.returncode != 0 or not audio_path.is_file() or not audio_path.stat().st_size:
-                raise RuntimeError("Could not extract audio for Shazam: " + extract_error.decode("utf-8", errors="replace")[-1500:])
-
-            async with Shazam() as shazam:
-                recognition = await shazam.recognize(str(audio_path))
-            track = getattr(recognition, "track", None)
-            if not track:
-                pending_song_requests.pop(video_message_id, None)
-                await prompt.edit_text(tr(user_id, "song_not_found"))
-                return
-
-            title = str(getattr(track, "title", "") or "").strip()
-            artist = str(getattr(track, "subtitle", "") or "").strip()
-            if not title:
-                pending_song_requests.pop(video_message_id, None)
-                await prompt.edit_text(tr(user_id, "song_not_found"))
-                return
-
-            query = " ".join(part for part in (title, artist) if part)
-            search_options = youtube_search_options(temp_dir, download=False)
-            def search_tracks():
-                with yt_dlp.YoutubeDL(search_options) as ydl:
-                    return ydl.extract_info(f"ytsearch5:{query}", download=False)
-            search_result = await asyncio.to_thread(search_tracks)
-            entries = [entry for entry in (search_result.get("entries") or []) if entry and entry.get("id")][:5]
-            if not entries:
-                pending_song_requests.pop(video_message_id, None)
-                await prompt.edit_text(tr(user_id, "song_not_found"))
-                return
-
-            pending_song_choices[(user_id, video_message_id)] = [
-                {
-                    "id": str(entry["id"]),
-                    "title": str(entry.get("title") or title),
-                    "artist": artist,
-                }
-                for entry in entries
-            ]
-            buttons = [
-                [InlineKeyboardButton(
-                    text=f"{index + 1}. {(entry.get('title') or title)[:48]}",
-                    callback_data=f"song_pick:{video_message_id}:{index}",
-                )]
-                for index, entry in enumerate(entries)
-            ]
-            await prompt.edit_text(
-                tr(user_id, "song_results").format(title=title, artist=artist or "—"),
-                reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons),
-            )
-            pending_song_requests.pop(video_message_id, None)
-    except Exception:
-        error = traceback.format_exc()
-        logger.error("Shazam song recognition/search failed:\n%s", error)
-        pending_song_requests.pop(video_message_id, None)
-        pending_song_choices.pop((user_id, video_message_id), None)
-        try:
-            await prompt.delete()
-        except Exception:
-            pass
-        await report_error_to_archive("Shazam qosıq anıqlaw", prompt, error)
 
 
 @dp.callback_query(F.data.startswith("song_pick:"))
@@ -947,21 +841,6 @@ async def song_pick_handler(callback: CallbackQuery):
         except Exception:
             pass
         await report_error_to_archive("Tańlanǵan qosıqtı júklew", prompt, error)
-
-
-@dp.callback_query(F.data.startswith("song_no:"))
-async def song_no_handler(callback: CallbackQuery):
-    try:
-        video_message_id = int(callback.data.split(":", 1)[1])
-    except (ValueError, AttributeError):
-        await callback.answer()
-        return
-    if pending_song_requests.get(video_message_id) != callback.from_user.id:
-        await callback.answer(tr(callback.from_user.id, "not_yours"), show_alert=True)
-        return
-    pending_song_requests.pop(video_message_id, None)
-    await callback.message.delete()
-    await callback.answer()
 
 
 @dp.callback_query(F.data == "cancel_download")
