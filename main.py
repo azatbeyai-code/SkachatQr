@@ -989,6 +989,25 @@ async def handle_platform_link(message: Message, url: str):
             await status.delete()
             return
         with tempfile.TemporaryDirectory(prefix="skachatqr_platform_") as temp_dir:
+            loop = asyncio.get_running_loop()
+            last_download_percent = {"value": 3}
+
+            def progress_hook(data):
+                if data.get("status") != "downloading":
+                    return
+                downloaded = data.get("downloaded_bytes") or 0
+                total = data.get("total_bytes") or data.get("total_bytes_estimate") or 0
+                if not total:
+                    return
+                percent = min(45, 5 + int(downloaded * 40 / total))
+                if percent >= last_download_percent["value"] + 2:
+                    last_download_percent["value"] = percent
+                    loop.call_soon_threadsafe(
+                        lambda p=percent: asyncio.create_task(
+                            update_progress(status, "video", p, 100)
+                        )
+                    )
+
             options = {
                 "outtmpl": os.path.join(temp_dir, "%(id)s.%(ext)s"),
                 "format": "bestvideo*+bestaudio/best",
@@ -1000,6 +1019,7 @@ async def handle_platform_link(message: Message, url: str):
                 "retries": 2,
                 "fragment_retries": 2,
                 "socket_timeout": 25,
+                "progress_hooks": [progress_hook],
             }
             # Cookies-free YouTube PO Token provider (bgutil script mode).
             # The provider is prepared once at startup; yt-dlp invokes its Node script.
@@ -1031,9 +1051,18 @@ async def handle_platform_link(message: Message, url: str):
                 upload_path, Path(temp_dir) / "iphone_compatible_video.mp4"
             )
             await update_progress(status, "video", 88, 100)
+            last_archive_percent = {"value": -2}
+
+            async def archive_progress(current, total, *_):
+                percent = int(current * 9 / total) if total else 0
+                if percent >= last_archive_percent["value"] + 2 or current >= total:
+                    last_archive_percent["value"] = percent
+                    await update_progress(status, "video", 88 + percent, 100)
+
             archived = await user_client.send_video(
                 archive_chat_id, str(upload_path), caption=None, duration=duration,
                 width=width, height=height, supports_streaming=True,
+                progress=archive_progress,
             )
             remember_last_video_request(user_id, archived.id)
             await update_progress(status, "video", 97, 100)
