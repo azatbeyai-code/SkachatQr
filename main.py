@@ -16,10 +16,12 @@ import imageio_ffmpeg
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.enums import ChatAction
+from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     BotCommand, BotCommandScopeChat, BotCommandScopeDefault,
     CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, Message,
+    KeyboardButton, ReplyKeyboardMarkup,
 )
 from dotenv import load_dotenv
 from pyrogram import Client, raw, utils
@@ -34,6 +36,7 @@ API_HASH = os.getenv("API_HASH", "").strip()
 SESSION_STRING = os.getenv("SESSION_STRING", "").strip()
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0") or 0)
 SETTINGS_PATH = Path(__file__).parent / "settings.json"
+LAST_VIDEOS_PATH = Path(__file__).parent / "last_videos.json"
 
 LANGUAGES_PATH = Path(__file__).parent / "languages.json"
 TEXTS = {
@@ -141,6 +144,74 @@ async def save_user_language(user_id, language):
 
 
 
+def load_last_video_requests() -> dict[int, int]:
+    try:
+        data = json.loads(LAST_VIDEOS_PATH.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return {}
+        return {int(user_id): int(message_id) for user_id, message_id in data.items()}
+    except (FileNotFoundError, json.JSONDecodeError, OSError, TypeError, ValueError):
+        return {}
+
+
+last_video_requests = load_last_video_requests()
+
+
+def remember_last_video_request(user_id: int, archive_message_id: int) -> None:
+    last_video_requests[user_id] = archive_message_id
+    temporary_path = LAST_VIDEOS_PATH.with_suffix(".json.tmp")
+    temporary_path.write_text(
+        json.dumps({str(key): value for key, value in last_video_requests.items()}, indent=2),
+        encoding="utf-8",
+    )
+    temporary_path.replace(LAST_VIDEOS_PATH)
+
+
+
+TEXTS["kaa"].update({
+    "menu_song":"🎵 Audio izlew",
+    "menu_video_note":"🎥 Video xabar",
+    "menu_audio_download":"🎧 Audio skachat",
+    "menu_main":"🏠 Bas menyuǵa qaytıw",
+    "menu_need_video":"Aldın video júkleń yamasa Telegram video siltemesin jiberiń."
+})
+TEXTS["uz"].update({
+    "menu_song":"🎵 Audio qidirish",
+    "menu_video_note":"🎥 Video xabar",
+    "menu_audio_download":"🎧 Audioni yuklab olish",
+    "menu_main":"🏠 Bosh menyuga qaytish",
+    "menu_need_video":"Avval video yuklang yoki Telegram video havolasini yuboring."
+})
+TEXTS["ru"].update({
+    "menu_song":"🎵 Найти музыку",
+    "menu_video_note":"🎥 Видеосообщение",
+    "menu_audio_download":"🎧 Скачать аудио",
+    "menu_main":"🏠 Главное меню",
+    "menu_need_video":"Сначала загрузите видео или отправьте ссылку на видео в Telegram."
+})
+
+
+def main_menu_keyboard(user_id: int | None = None) -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text=tr(user_id, "menu_song"))],
+            [KeyboardButton(text=tr(user_id, "menu_video_note"))],
+            [KeyboardButton(text=tr(user_id, "menu_audio_download"))],
+            [KeyboardButton(text=tr(user_id, "menu_main"))],
+        ],
+        resize_keyboard=True,
+        is_persistent=True,
+        input_field_placeholder="Siltemeni jiberiń...",
+    )
+
+
+MENU_BUTTON_TEXTS = {
+    TEXTS[language][key]
+    for language in ("kaa", "uz", "ru")
+    for key in ("menu_song", "menu_video_note", "menu_audio_download", "menu_main")
+}
+
+
 def load_watermark_setting() -> bool:
     try:
         data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
@@ -226,16 +297,36 @@ def progress_bar(percent: float, width: int = 12) -> str:
     return "▰" * filled + "▱" * (width - filled)
 
 
+progress_last_percent: dict[int, int] = {}
+progress_locks: dict[int, asyncio.Lock] = {}
+
+
 async def update_progress(status: Message, phase: str, current: int, total: int):
     if not total:
         return
-    percent = min(100, current * 100 / total)
-    text = f"{tr(status.chat.id, phase)} ⏬\n{progress_bar(percent)} {percent:.0f}%"
-    try:
-        await status.edit_text(text, reply_markup=cancel_keyboard(status.chat.id))
-    except Exception as exc:
-        if "message is not modified" not in str(exc).lower():
-            logger.debug("Progress update skipped: %s", exc)
+    percent = max(0, min(100, int(current * 100 / total)))
+    message_id = status.message_id
+    lock = progress_locks.setdefault(message_id, asyncio.Lock())
+    async with lock:
+        previous = progress_last_percent.get(message_id, -1)
+        if percent <= previous or (percent < 100 and previous >= 0 and percent - previous < 2):
+            return
+        progress_text = f"{tr(status.chat.id, phase)} ⏬\n{progress_bar(percent)} {percent}%"
+        try:
+            await status.edit_text(progress_text, reply_markup=cancel_keyboard(status.chat.id))
+            progress_last_percent[message_id] = percent
+        except TelegramRetryAfter as exc:
+            await asyncio.sleep(min(float(exc.retry_after), 3.0))
+            try:
+                await status.edit_text(progress_text, reply_markup=cancel_keyboard(status.chat.id))
+                progress_last_percent[message_id] = percent
+            except Exception:
+                logger.debug("Progress retry failed for message %s.", message_id, exc_info=True)
+        except TelegramBadRequest as exc:
+            if "message is not modified" not in str(exc).lower():
+                logger.debug("Progress update rejected for message %s: %s", message_id, exc)
+        except Exception:
+            logger.debug("Progress update failed for message %s.", message_id, exc_info=True)
 
 
 async def resolve_archive_channel():
@@ -386,7 +477,8 @@ async def start_handler(message: Message):
     display_name = message.from_user.full_name if message.from_user else "dos"
     await message.answer(
         tr(user_id, "welcome").format(name=display_name)
-        + ("\n\n📢 " + tr(user_id, "promo") if watermark_enabled else "")
+        + ("\n\n📢 " + tr(user_id, "promo") if watermark_enabled else ""),
+        reply_markup=main_menu_keyboard(user_id),
     )
 
 
@@ -412,7 +504,8 @@ async def language_callback_handler(callback: CallbackQuery):
         await callback.message.edit_text(tr(callback.from_user.id, "language_saved"))
         await callback.message.answer(
             tr(callback.from_user.id, "welcome").format(name=callback.from_user.full_name)
-            + ("\n\n📢 " + tr(callback.from_user.id, "promo") if watermark_enabled else "")
+            + ("\n\n📢 " + tr(callback.from_user.id, "promo") if watermark_enabled else ""),
+            reply_markup=main_menu_keyboard(callback.from_user.id),
         )
     await callback.answer()
 
@@ -936,26 +1029,15 @@ async def handle_platform_link(message: Message, url: str):
                 archive_chat_id, str(upload_path), caption=None, duration=duration,
                 width=width, height=height, supports_streaming=True,
             )
+            remember_last_video_request(user_id, archived.id)
             await update_progress(status, "video", 97, 100)
             await bot.copy_message(
                 chat_id=message.chat.id, from_chat_id=archive_chat_id,
                 message_id=archived.id, caption=promo,
             )
             await update_progress(status, "video", 100, 100)
-            # Offer audio only on request. Keep the archive video-only.
-            pending_audio_requests[archived.id] = user_id
-            keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-                InlineKeyboardButton(text=tr(user_id, "audio_yes"), callback_data=f"audio_yes:{archived.id}"),
-                InlineKeyboardButton(text=tr(user_id, "audio_no"), callback_data=f"audio_no:{archived.id}"),
-            ]])
-            await message.answer(tr(user_id, "audio_prompt"), reply_markup=keyboard)
-            pending_video_note_requests[archived.id] = user_id
-            video_note_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-                InlineKeyboardButton(text=tr(user_id, "video_note_yes"), callback_data=f"video_note_yes:{archived.id}"),
-                InlineKeyboardButton(text=tr(user_id, "video_note_no"), callback_data=f"video_note_no:{archived.id}"),
-            ]])
-            await message.answer(tr(user_id, "video_note_prompt"), reply_markup=video_note_keyboard)
-            await offer_song_recognition(message, user_id, archived.id)
+            # The optional actions now live in the persistent Telegram menu.
+            remember_last_video_request(user_id, archived.id)
         await status.delete()
     except asyncio.CancelledError:
         try:
@@ -1101,7 +1183,7 @@ async def handle_super_download_link(message: Message, url: str):
                     caption=promo,
                 )
                 if is_video:
-                    await offer_song_recognition(message, user_id, archived.id)
+                    remember_last_video_request(user_id, archived.id)
             await update_progress(status, "super_progress", 100, 100)
         await status.delete()
     except asyncio.CancelledError:
@@ -1120,6 +1202,198 @@ async def handle_super_download_link(message: Message, url: str):
     finally:
         if active_downloads.get(user_id) is task:
             active_downloads.pop(user_id, None)
+
+
+
+async def get_last_video_for_menu(message: Message) -> int | None:
+    user_id = message.from_user.id
+    video_message_id = last_video_requests.get(user_id)
+    if not video_message_id:
+        await message.answer(tr(user_id, "menu_need_video"), reply_markup=main_menu_keyboard(user_id))
+        return None
+    return video_message_id
+
+
+async def menu_song_search(message: Message) -> None:
+    user_id = message.from_user.id
+    video_message_id = await get_last_video_for_menu(message)
+    if not video_message_id:
+        return
+    status = await message.answer(tr(user_id, "song_searching"))
+    try:
+        with tempfile.TemporaryDirectory(prefix="skachatqr_shazam_") as temp_dir:
+            archived_video = await user_client.get_messages(archive_chat_id, video_message_id)
+            video_path = await user_client.download_media(archived_video, file_name=f"{temp_dir}/")
+            if not video_path or not Path(video_path).is_file():
+                raise RuntimeError("Could not download archived video for song recognition.")
+            audio_path = Path(temp_dir) / "recognition_audio.mp3"
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            extract_cmd = [
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(video_path), "-vn", "-map", "0:a:0",
+                "-t", "12", "-ac", "1", "-ar", "44100",
+                "-codec:a", "libmp3lame", "-q:a", "3", str(audio_path),
+            ]
+            process = await asyncio.create_subprocess_exec(
+                *extract_cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            )
+            _, extract_error = await process.communicate()
+            if process.returncode != 0 or not audio_path.is_file() or not audio_path.stat().st_size:
+                raise RuntimeError(
+                    "Could not extract the 12-second Shazam sample: "
+                    + extract_error.decode("utf-8", errors="replace")[-1500:]
+                )
+            async with Shazam() as shazam:
+                recognition = await shazam.recognize(str(audio_path))
+            track = getattr(recognition, "track", None)
+            if track is None and isinstance(recognition, dict):
+                track = recognition.get("track")
+            if not track:
+                await status.edit_text(tr(user_id, "song_not_found"))
+                return
+            def track_field(name: str):
+                return track.get(name) if isinstance(track, dict) else getattr(track, name, None)
+            title = str(track_field("title") or "").strip()
+            artist = str(track_field("subtitle") or "").strip()
+            if not title:
+                await status.edit_text(tr(user_id, "song_not_found"))
+                return
+            query = " ".join(part for part in (title, artist) if part)
+            search_options = youtube_search_options(temp_dir, download=False)
+            def search_tracks():
+                with yt_dlp.YoutubeDL(search_options) as ydl:
+                    return ydl.extract_info(f"ytsearch5:{query}", download=False)
+            search_result = await asyncio.to_thread(search_tracks)
+            entries = [
+                entry for entry in (search_result.get("entries") or [])
+                if entry and entry.get("id")
+            ][:5]
+            if not entries:
+                await status.edit_text(tr(user_id, "song_not_found"))
+                return
+            pending_song_choices[(user_id, video_message_id)] = [
+                {"id": str(entry["id"]), "title": str(entry.get("title") or title), "artist": artist}
+                for entry in entries
+            ]
+            buttons = [
+                [InlineKeyboardButton(
+                    text=f"{index + 1}. {(entry.get('title') or title)[:48]}",
+                    callback_data=f"song_pick:{video_message_id}:{index}",
+                )]
+                for index, entry in enumerate(entries)
+            ]
+            await status.edit_text(
+                tr(user_id, "song_results").format(title=title, artist=artist or "—"),
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons),
+            )
+    except Exception:
+        error = traceback.format_exc()
+        logger.error("Shazam menu recognition/search failed:\n%s", error)
+        try:
+            await status.delete()
+        except Exception:
+            pass
+        await report_error_to_archive("Shazam qosıq anıqlaw", message, error)
+
+
+async def menu_audio_download(message: Message) -> None:
+    user_id = message.from_user.id
+    video_message_id = await get_last_video_for_menu(message)
+    if not video_message_id:
+        return
+    status = await message.answer("🎧 Audio tayarlanıp atır...")
+    try:
+        with tempfile.TemporaryDirectory(prefix="skachatqr_audio_") as temp_dir:
+            archived_video = await user_client.get_messages(archive_chat_id, video_message_id)
+            video_path = await user_client.download_media(archived_video, file_name=f"{temp_dir}/")
+            if not video_path or not Path(video_path).is_file():
+                raise RuntimeError("Archived video could not be downloaded for audio extraction.")
+            audio_path = Path(temp_dir) / "audio_SkachatQr_bot.mp3"
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            audio_cmd = [
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(video_path), "-vn", "-map", "0:a:0",
+                "-codec:a", "libmp3lame", "-q:a", "2", str(audio_path),
+            ]
+            process = await asyncio.create_subprocess_exec(
+                *audio_cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            )
+            _, audio_error = await process.communicate()
+            if process.returncode != 0 or not audio_path.is_file() or not audio_path.stat().st_size:
+                raise RuntimeError("Audio extraction failed: " + audio_error.decode("utf-8", errors="replace")[-1500:])
+            await bot.send_document(
+                chat_id=message.chat.id,
+                document=FSInputFile(str(audio_path), filename="audio_SkachatQr_bot.mp3"),
+                caption="🎧 Audio MP3",
+            )
+        await status.delete()
+    except Exception:
+        error = traceback.format_exc()
+        logger.error("Audio menu download failed:\n%s", error)
+        try:
+            await status.delete()
+        except Exception:
+            pass
+        await report_error_to_archive("Videodan MP3 júklew", message, error)
+
+
+async def menu_video_note(message: Message) -> None:
+    user_id = message.from_user.id
+    video_message_id = await get_last_video_for_menu(message)
+    if not video_message_id:
+        return
+    status = await message.answer("🎥 Video xabar tayarlanıp atır...")
+    try:
+        with tempfile.TemporaryDirectory(prefix="skachatqr_video_note_") as temp_dir:
+            archived_video = await user_client.get_messages(archive_chat_id, video_message_id)
+            video_path = await user_client.download_media(archived_video, file_name=f"{temp_dir}/")
+            if not video_path or not Path(video_path).is_file():
+                raise RuntimeError("Archived video could not be downloaded for video-note conversion.")
+            note_path = Path(temp_dir) / "video_note.mp4"
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            note_cmd = [
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(video_path),
+                "-vf", "scale=480:480:force_original_aspect_ratio=increase,crop=480:480",
+                "-t", "60", "-r", "30", "-c:v", "libx264", "-preset", "veryfast",
+                "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+                "-movflags", "+faststart", str(note_path),
+            ]
+            process = await asyncio.create_subprocess_exec(
+                *note_cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            )
+            _, note_error = await process.communicate()
+            if process.returncode != 0 or not note_path.is_file() or not note_path.stat().st_size:
+                raise RuntimeError("Video-note conversion failed: " + note_error.decode("utf-8", errors="replace")[-1500:])
+            await bot.send_video_note(chat_id=message.chat.id, video_note=FSInputFile(str(note_path)))
+        await status.delete()
+    except Exception:
+        error = traceback.format_exc()
+        logger.error("Video-note menu action failed:\n%s", error)
+        try:
+            await status.delete()
+        except Exception:
+            pass
+        await report_error_to_archive("Video xabar tayarlaw", message, error)
+
+
+@dp.message(lambda message: bool(message.text) and message.text in MENU_BUTTON_TEXTS)
+async def main_menu_button_handler(message: Message):
+    user_id = message.from_user.id
+    text = (message.text or "").strip()
+    if text == tr(user_id, "menu_main"):
+        display_name = message.from_user.full_name
+        await message.answer(
+            tr(user_id, "welcome").format(name=display_name)
+            + ("\n\n📢 " + tr(user_id, "promo") if watermark_enabled else ""),
+            reply_markup=main_menu_keyboard(user_id),
+        )
+    elif text == tr(user_id, "menu_song"):
+        await menu_song_search(message)
+    elif text == tr(user_id, "menu_video_note"):
+        await menu_video_note(message)
+    elif text == tr(user_id, "menu_audio_download"):
+        await menu_audio_download(message)
 
 
 @dp.message(F.text)
@@ -1258,28 +1532,9 @@ async def link_handler(message: Message):
 
             await update_progress(status, progress_label, 100, 100)
 
-            # Offer audio extraction only after the video is delivered.
-            # The archive stores the video only; audio is extracted and sent directly
-            # to the user only if they explicitly request it.
+            # The last archived video is used by the three persistent menu actions.
             if video_media:
-                pending_audio_requests[archived.id] = user_id
-                audio_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-                    InlineKeyboardButton(
-                        text=tr(user_id, "audio_yes"),
-                        callback_data=f"audio_yes:{archived.id}",
-                    ),
-                    InlineKeyboardButton(
-                        text=tr(user_id, "audio_no"),
-                        callback_data=f"audio_no:{archived.id}",
-                    ),
-                ]])
-                await message.answer(tr(user_id, "audio_prompt"), reply_markup=audio_keyboard)
-                pending_video_note_requests[archived.id] = user_id
-                video_note_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-                    InlineKeyboardButton(text=tr(user_id, "video_note_yes"), callback_data=f"video_note_yes:{archived.id}"),
-                    InlineKeyboardButton(text=tr(user_id, "video_note_no"), callback_data=f"video_note_no:{archived.id}"),
-                ]])
-                await message.answer(tr(user_id, "video_note_prompt"), reply_markup=video_note_keyboard)
+                remember_last_video_request(user_id, archived.id)
                 await offer_song_recognition(message, user_id, archived.id)
 
         await status.delete()
