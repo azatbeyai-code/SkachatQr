@@ -324,6 +324,36 @@ async def add_video_watermark(source: Path, output: Path, status: Message, durat
         raise RuntimeError("Watermarked video output was not created.")
     return output
 
+
+async def make_iphone_compatible_video(source: Path, output: Path) -> Path:
+    """Create a Photos-compatible MP4 while preserving the full frame and resolution.
+
+    H.264 video, AAC audio, yuv420p and fast-start metadata are broadly supported
+    by iOS Photos. CRF 16 keeps quality high; no crop or scaling is applied.
+    """
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    cmd = [
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+        "-i", str(source),
+        "-map", "0:v:0", "-map", "0:a?",
+        "-map_metadata", "0",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+        "-profile:v", "high", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k",
+        "-movflags", "+faststart",
+        str(output),
+    ]
+    result = await asyncio.create_subprocess_exec(
+        *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+    )
+    _, error = await result.communicate()
+    if result.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
+        raise RuntimeError(
+            "iPhone-compatible MP4 conversion failed: "
+            + error.decode("utf-8", errors="replace")[-2500:]
+        )
+    return output
+
 LINK_RE = re.compile(
     r"(?:https?://)?(?:www\.)?(?:t\.me|telegram\.me)/(?:s/)?"
     r"(?:(?:c/)(\d+)|(\w+))/(\d+)",
@@ -551,6 +581,9 @@ async def handle_platform_link(message: Message, url: str):
             promo = tr(user_id, "promo") if watermark_enabled else None
             if watermark_enabled:
                 upload_path = await add_video_watermark(media_path, Path(temp_dir) / "watermarked_video.mp4", status, duration)
+            upload_path = await make_iphone_compatible_video(
+                upload_path, Path(temp_dir) / "iphone_compatible_video.mp4"
+            )
             await update_progress(status, "video", 88, 100)
             archived = await user_client.send_video(
                 archive_chat_id, str(upload_path), caption=None, duration=duration,
@@ -688,6 +721,9 @@ async def handle_super_download_link(message: Message, url: str):
                     await update_progress(status, "super_progress", 85 + percent, 100)
 
             if is_video:
+                media_path = await make_iphone_compatible_video(
+                    media_path, Path(temp_dir) / "iphone_compatible_video.mp4"
+                )
                 archived = await user_client.send_video(
                     archive_chat_id,
                     str(media_path),
@@ -838,6 +874,11 @@ async def link_handler(message: Message):
                     upload_path = media_path
             else:
                 upload_path = media_path
+
+            if video_media:
+                upload_path = await make_iphone_compatible_video(
+                    upload_path, Path(temp_dir) / "iphone_compatible_video.mp4"
+                )
 
             # Store videos as videos so the bot can copy them to users server-side.
             # This avoids re-uploading large files through the Bot API HTTP limit.
