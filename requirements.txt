@@ -4,3 +4,4 @@ python-dotenv>=1.0.1
 imageio-ffmpeg>=0.5.1
 yt-dlp>=2025.5.22
 bgutil-ytdlp-pot-provider>=2.0.2
+shazamio>=0.9.0,<0.10.0
