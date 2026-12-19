@@ -1501,7 +1501,6 @@ async def get_last_video_for_menu(message: Message) -> int | None:
     user_id = message.from_user.id
     video_message_id = last_video_requests.get(user_id)
     if not video_message_id:
-        await message.answer("", reply_markup=ReplyKeyboardRemove())
         return None
     return video_message_id
 
