@@ -475,26 +475,50 @@ async def admin_watermark_off_handler(callback: CallbackQuery):
 @dp.callback_query(F.data.startswith("audio_yes:"))
 async def audio_yes_handler(callback: CallbackQuery):
     try:
-        audio_message_id = int(callback.data.split(":", 1)[1])
+        video_message_id = int(callback.data.split(":", 1)[1])
     except (ValueError, AttributeError):
         await callback.answer(tr(callback.from_user.id, "audio_missing"), show_alert=True)
         return
-    if pending_audio_requests.get(audio_message_id) != callback.from_user.id:
+    if pending_audio_requests.get(video_message_id) != callback.from_user.id:
         await callback.answer(tr(callback.from_user.id, "not_yours"), show_alert=True)
         return
     try:
-        await bot.copy_message(
-            chat_id=callback.message.chat.id,
-            from_chat_id=archive_chat_id,
-            message_id=audio_message_id,
-            caption=tr(callback.from_user.id, "promo") if watermark_enabled else None,
-        )
-        pending_audio_requests.pop(audio_message_id, None)
+        with tempfile.TemporaryDirectory(prefix="skachatqr_audio_") as temp_dir:
+            archived_video = await user_client.get_messages(archive_chat_id, video_message_id)
+            video_path = await user_client.download_media(
+                archived_video, file_name=f"{temp_dir}/"
+            )
+            if not video_path or not Path(video_path).is_file():
+                raise RuntimeError("Archived video could not be downloaded for audio extraction.")
+            audio_path = Path(temp_dir) / "extracted_audio.mp3"
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            audio_cmd = [
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(video_path), "-vn", "-map", "0:a:0",
+                "-codec:a", "libmp3lame", "-q:a", "2", str(audio_path),
+            ]
+            audio_result = await asyncio.create_subprocess_exec(
+                *audio_cmd, stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            _, audio_error = await audio_result.communicate()
+            if audio_result.returncode != 0 or not audio_path.is_file() or not audio_path.stat().st_size:
+                raise RuntimeError(
+                    "Audio extraction failed: " +
+                    audio_error.decode("utf-8", errors="replace")[-2000:]
+                )
+            await bot.send_audio(
+                chat_id=callback.message.chat.id,
+                audio=FSInputFile(str(audio_path)),
+                title="Extracted audio",
+            )
+        pending_audio_requests.pop(video_message_id, None)
         await callback.message.delete()
         await callback.answer(tr(callback.from_user.id, "audio_sent"))
     except Exception:
         error = traceback.format_exc()
-        logger.error("Could not deliver requested extracted audio:\n%s", error)
+        logger.error("Could not deliver requested extracted audio:\\n%s", error)
+        pending_audio_requests.pop(video_message_id, None)
         if callback.message:
             try:
                 await callback.message.delete()
@@ -914,42 +938,23 @@ async def link_handler(message: Message):
 
             await update_progress(status, progress_label, 100, 100)
 
-            # After delivering a video, prepare its audio in the private archive.
-            # The user can request it with one tap; declining removes the prompt.
+            # Offer audio extraction only after the video is delivered.
+            # The archive stores the video only; audio is extracted and sent directly
+            # to the user only if they explicitly request it.
             if video_media:
-                audio_path = Path(temp_dir) / "extracted_audio.mp3"
-                ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-                audio_cmd = [
-                    ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-                    "-i", str(upload_path), "-vn", "-map", "0:a:0",
-                    "-codec:a", "libmp3lame", "-q:a", "2", str(audio_path),
-                ]
-                audio_result = await asyncio.create_subprocess_exec(
-                    *audio_cmd, stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                )
-                _, audio_error = await audio_result.communicate()
-                if audio_result.returncode == 0 and audio_path.is_file() and audio_path.stat().st_size:
-                    archived_audio = await user_client.send_audio(
-                        archive_chat_id, str(audio_path), caption=None
-                    )
-                    pending_audio_requests[archived_audio.id] = user_id
-                    audio_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-                        InlineKeyboardButton(
-                            text=tr(user_id, "audio_yes"),
-                            callback_data=f"audio_yes:{archived_audio.id}",
-                        ),
-                        InlineKeyboardButton(
-                            text=tr(user_id, "audio_no"),
-                            callback_data=f"audio_no:{archived_audio.id}",
-                        ),
-                    ]])
-                    await message.answer(tr(user_id, "audio_prompt"), reply_markup=audio_keyboard)
-                else:
-                    logger.info(
-                        "Audio extraction unavailable for request %s: %s",
-                        request_id, audio_error.decode("utf-8", errors="replace")[-1200:],
-                    )
+                pending_audio_requests[archived.id] = user_id
+                audio_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+                    InlineKeyboardButton(
+                        text=tr(user_id, "audio_yes"),
+                        callback_data=f"audio_yes:{archived.id}",
+                    ),
+                    InlineKeyboardButton(
+                        text=tr(user_id, "audio_no"),
+                        callback_data=f"audio_no:{archived.id}",
+                    ),
+                ]])
+                await message.answer(tr(user_id, "audio_prompt"), reply_markup=audio_keyboard)
+
         await status.delete()
 
     except asyncio.CancelledError:
