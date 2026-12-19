@@ -36,9 +36,9 @@ SETTINGS_PATH = Path(__file__).parent / "settings.json"
 
 LANGUAGES_PATH = Path(__file__).parent / "languages.json"
 TEXTS = {
-"kaa":{"choose":"🌐 Tilıńizdi tańlań:","welcome":"Assalawma aleykum, {name}! 👋\n\n🤖 Bot xızmetleri:\n📥 Instagram — Reels hám ashıq postlar\n🎵 TikTok — videolardı júklew\n▶️ YouTube — video hám audio júklew\n✈️ Telegram — kanal jazbalarınan media alıw\n🎧 Videodan MP3 ajıratıp alıw\n\nSiltemeni jiberiń — platformanı ózim anıqlayman.","cancel":"❌ Biykar etiw","video":"📥 Video júklenip atır","file":"📥 Fayl júklenip atır","platform_status":"⏳ Silteme tekserilip, media júklenip atır...","audio_prompt":"🎵 Videodan audio kerekpe?","audio_yes":"🎵 Awa, kerek","audio_no":"❌ Kerek emes","language_saved":"✅ Til saqlandı!"},
-"uz":{"choose":"🌐 Tilni tanlang:","welcome":"Assalomu alaykum, {name}! 👋\n\n🤖 Bot xizmatlari:\n📥 Instagram — Reels va ochiq postlarni yuklash\n🎵 TikTok — videolarni yuklash\n▶️ YouTube — video va audio yuklash\n✈️ Telegram — kanal postlaridan media olish\n🎧 Videodan MP3 ajratib olish\n\nHavolani yuboring — platformani o‘zim aniqlayman.","cancel":"❌ Bekor qilish","video":"📥 Video yuklanmoqda","file":"📥 Fayl yuklanmoqda","platform_status":"⏳ Havola tekshirilmoqda, media yuklanmoqda...","audio_prompt":"🎵 Videodan audio kerakmi?","audio_yes":"🎵 Ha, kerak","audio_no":"❌ Kerak emas","language_saved":"✅ Til saqlandi!"},
-"ru":{"choose":"🌐 Выберите язык:","welcome":"Здравствуйте, {name}! 👋\n\n🤖 Возможности бота:\n📥 Instagram — загрузка Reels и открытых публикаций\n🎵 TikTok — загрузка видео\n▶️ YouTube — загрузка видео и аудио\n✈️ Telegram — получение медиа из публикаций каналов\n🎧 Извлечение MP3 из видео\n\nОтправьте ссылку — платформу определю автоматически.","cancel":"❌ Отменить","video":"📥 Загружается видео","file":"📥 Загружается файл","platform_status":"⏳ Проверяю ссылку и загружаю медиа...","audio_prompt":"🎵 Извлечь аудио из видео?","audio_yes":"🎵 Да, нужно","audio_no":"❌ Не нужно","language_saved":"✅ Язык сохранён!"}
+"kaa":{"choose":"🌐 Tilıńizdi tańlań:","welcome":"Assalawma aleykum, {name}! 👋\n\n🤖 Bot xızmetleri:\n📥 Instagram — Reels hám ashıq postlar\n🎵 TikTok — videolardı júklew\n▶️ YouTube — video hám audio júklew\n✈️ Telegram — kanal jazbalarınan media alıw\n🎧 Videodan MP3 ajıratıp alıw\n\nSiltemeni jiberiń — platformanı ózim anıqlayman.","cancel":"❌ Biykar etiw","video":"📥 Video júklenip atır","file":"📥 Fayl júklenip atır","platform_status":"⏳ Silteme tekserilip, media júklenip atır...","audio_prompt":"🎵 Videodan audio kerekpe?","audio_yes":"🎵 Awa, kerek","audio_no":"❌ Kerek emes","video_note_prompt":"🎥 Videodan dumalaq video jasap bereyinbe?","video_note_yes":"🎥 Awa, kerek","video_note_no":"❌ Kerek emes","video_note_too_long":"Bul video 60 sekundtan uzın. Telegram dumalaq videosı 60 sekundqa shekem boladı.","video_note_sent":"Dumalaq video jiberildi!","language_saved":"✅ Til saqlandı!"},
+"uz":{"choose":"🌐 Tilni tanlang:","welcome":"Assalomu alaykum, {name}! 👋\n\n🤖 Bot xizmatlari:\n📥 Instagram — Reels va ochiq postlarni yuklash\n🎵 TikTok — videolarni yuklash\n▶️ YouTube — video va audio yuklash\n✈️ Telegram — kanal postlaridan media olish\n🎧 Videodan MP3 ajratib olish\n\nHavolani yuboring — platformani o‘zim aniqlayman.","cancel":"❌ Bekor qilish","video":"📥 Video yuklanmoqda","file":"📥 Fayl yuklanmoqda","platform_status":"⏳ Havola tekshirilmoqda, media yuklanmoqda...","audio_prompt":"🎵 Videodan audio kerakmi?","audio_yes":"🎵 Ha, kerak","audio_no":"❌ Kerak emas","video_note_prompt":"🎥 Videodan dumaloq video yasab beraymi?","video_note_yes":"🎥 Ha, kerak","video_note_no":"❌ Kerak emas","video_note_too_long":"Bu video 60 soniyadan uzun. Telegram dumaloq videosi 60 soniyagacha bo‘ladi.","video_note_sent":"Dumaloq video yuborildi!","language_saved":"✅ Til saqlandi!"},
+"ru":{"choose":"🌐 Выберите язык:","welcome":"Здравствуйте, {name}! 👋\n\n🤖 Возможности бота:\n📥 Instagram — загрузка Reels и открытых публикаций\n🎵 TikTok — загрузка видео\n▶️ YouTube — загрузка видео и аудио\n✈️ Telegram — получение медиа из публикаций каналов\n🎧 Извлечение MP3 из видео\n\nОтправьте ссылку — платформу определю автоматически.","cancel":"❌ Отменить","video":"📥 Загружается видео","file":"📥 Загружается файл","platform_status":"⏳ Проверяю ссылку и загружаю медиа...","audio_prompt":"🎵 Извлечь аудио из видео?","audio_yes":"🎵 Да, нужно","audio_no":"❌ Не нужно","video_note_prompt":"🎥 Сделать из видео кружок?","video_note_yes":"🎥 Да, нужно","video_note_no":"❌ Не нужно","video_note_too_long":"Видео длиннее 60 секунд. Кружок Telegram может длиться не более 60 секунд.","video_note_sent":"Видеосообщение отправлено!","language_saved":"✅ Язык сохранён!"}
 }
 TEXTS["kaa"].update({
     "logo_on":"Logo basıw ASHIQ","logo_off":"Logo basıw JAWIQ","admin_title":"⚙️ Admin basqarıw bólimi",
@@ -177,6 +177,7 @@ user_client = None
 archive_chat_id = None
 active_downloads: dict[int, asyncio.Task] = {}
 pending_audio_requests: dict[int, int] = {}  # archive audio message ID -> requesting user ID
+pending_video_note_requests: dict[int, int] = {}  # archive video message ID -> requesting user ID
 PLATFORM_URL_RE = re.compile(r"https?://(?:www\.)?(?:youtube\.com|youtu\.be|m\.youtube\.com|instagram\.com|tiktok\.com|vm\.tiktok\.com|vt\.tiktok\.com)/[^\s]+", re.IGNORECASE)
 
 
@@ -543,6 +544,85 @@ async def audio_no_handler(callback: CallbackQuery):
     await callback.answer()
 
 
+@dp.callback_query(F.data.startswith("video_note_yes:"))
+async def video_note_yes_handler(callback: CallbackQuery):
+    try:
+        video_message_id = int(callback.data.split(":", 1)[1])
+    except (ValueError, AttributeError):
+        await callback.answer()
+        return
+    if pending_video_note_requests.get(video_message_id) != callback.from_user.id:
+        await callback.answer(tr(callback.from_user.id, "not_yours"), show_alert=True)
+        return
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="skachatqr_video_note_") as temp_dir:
+            archived_video = await user_client.get_messages(archive_chat_id, video_message_id)
+            video_media = getattr(archived_video, "video", None)
+            duration = int(getattr(video_media, "duration", 0) or 0)
+            if duration > 60:
+                pending_video_note_requests.pop(video_message_id, None)
+                await callback.message.delete()
+                await callback.answer(tr(callback.from_user.id, "video_note_too_long"), show_alert=True)
+                return
+
+            video_path = await user_client.download_media(archived_video, file_name=f"{temp_dir}/")
+            if not video_path or not Path(video_path).is_file():
+                raise RuntimeError("Archived video could not be downloaded for video-note conversion.")
+
+            note_path = Path(temp_dir) / "video_note.mp4"
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            note_cmd = [
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(video_path),
+                "-vf", "scale=480:480:force_original_aspect_ratio=increase,crop=480:480",
+                "-t", "60", "-r", "30", "-c:v", "libx264", "-preset", "veryfast",
+                "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+                "-movflags", "+faststart", str(note_path),
+            ]
+            process = await asyncio.create_subprocess_exec(
+                *note_cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            )
+            _, note_error = await process.communicate()
+            if process.returncode != 0 or not note_path.is_file() or not note_path.stat().st_size:
+                raise RuntimeError("Video-note conversion failed: " + note_error.decode("utf-8", errors="replace")[-2000:])
+
+            await bot.send_video_note(
+                chat_id=callback.message.chat.id,
+                video_note=FSInputFile(str(note_path)),
+            )
+
+        pending_video_note_requests.pop(video_message_id, None)
+        await callback.message.delete()
+        await callback.answer(tr(callback.from_user.id, "video_note_sent"))
+    except Exception:
+        error = traceback.format_exc()
+        logger.error("Could not deliver requested video note:\\n%s", error)
+        pending_video_note_requests.pop(video_message_id, None)
+        if callback.message:
+            try:
+                await callback.message.delete()
+            except Exception:
+                logger.debug("Could not remove failed video-note prompt.", exc_info=True)
+            await report_error_to_archive("Dumalaw video jiberiw", callback.message, error)
+        await callback.answer()
+
+
+@dp.callback_query(F.data.startswith("video_note_no:"))
+async def video_note_no_handler(callback: CallbackQuery):
+    try:
+        video_message_id = int(callback.data.split(":", 1)[1])
+    except (ValueError, AttributeError):
+        await callback.answer()
+        return
+    if pending_video_note_requests.get(video_message_id) != callback.from_user.id:
+        await callback.answer(tr(callback.from_user.id, "not_yours"), show_alert=True)
+        return
+    pending_video_note_requests.pop(video_message_id, None)
+    await callback.message.delete()
+    await callback.answer()
+
+
 @dp.callback_query(F.data == "cancel_download")
 async def cancel_download_handler(callback: CallbackQuery):
     user_id = callback.from_user.id
@@ -626,6 +706,12 @@ async def handle_platform_link(message: Message, url: str):
                 InlineKeyboardButton(text=tr(user_id, "audio_no"), callback_data=f"audio_no:{archived.id}"),
             ]])
             await message.answer(tr(user_id, "audio_prompt"), reply_markup=keyboard)
+            pending_video_note_requests[archived.id] = user_id
+            video_note_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text=tr(user_id, "video_note_yes"), callback_data=f"video_note_yes:{archived.id}"),
+                InlineKeyboardButton(text=tr(user_id, "video_note_no"), callback_data=f"video_note_no:{archived.id}"),
+            ]])
+            await message.answer(tr(user_id, "video_note_prompt"), reply_markup=video_note_keyboard)
         await status.delete()
     except asyncio.CancelledError:
         try:
@@ -942,6 +1028,12 @@ async def link_handler(message: Message):
                     ),
                 ]])
                 await message.answer(tr(user_id, "audio_prompt"), reply_markup=audio_keyboard)
+                pending_video_note_requests[archived.id] = user_id
+                video_note_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+                    InlineKeyboardButton(text=tr(user_id, "video_note_yes"), callback_data=f"video_note_yes:{archived.id}"),
+                    InlineKeyboardButton(text=tr(user_id, "video_note_no"), callback_data=f"video_note_no:{archived.id}"),
+                ]])
+                await message.answer(tr(user_id, "video_note_prompt"), reply_markup=video_note_keyboard)
 
         await status.delete()
 
