@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 
 
 BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines"
-ALLOWED_SYMBOLS = {"BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"}
+ALLOWED_SYMBOLS = {"BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "PAXGUSDT"}
 ALLOWED_INTERVALS = {"5m", "15m", "30m", "1h", "4h"}
 
 
@@ -139,7 +139,7 @@ def analyze_candles(symbol, interval):
     support = min(c[2] for c in candles[-20:])
     resistance = max(c[1] for c in candles[-20:])
     direction = "LONG" if score >= 3 else "SHORT" if score <= -3 else "WAIT"
-    confidence = min(90, 50 + abs(score) * 9 + (5 if volume_ratio >= 1.25 else 0))
+    confidence = min(95, 55 + abs(score) * 10 + (5 if volume_ratio >= 1.25 else 0)) if direction != "WAIT" else 50
     entry = price
     if direction == "LONG":
         stop = min(entry - 1.5 * atr, support - 0.15 * atr)
@@ -155,6 +155,8 @@ def analyze_candles(symbol, interval):
     return {
         "symbol": symbol, "interval": interval, "price": price, "direction": direction,
         "confidence": confidence, "pattern": pattern, "rsi": rsi,
+        "target1_pct": ((abs(target1 - entry) / entry) * 100) if target1 is not None and entry else None,
+        "target2_pct": ((abs(target2 - entry) / entry) * 100) if target2 is not None and entry else None,
         "ema9": ema9[-1], "ema21": ema21[-1], "ema50": ema50[-1],
         "macd": macd_now, "macd_signal": macd_signal, "volume_ratio": volume_ratio,
         "support": support, "resistance": resistance, "atr": atr,
