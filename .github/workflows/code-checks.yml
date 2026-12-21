@@ -26,3 +26,5 @@ jobs:
           API_HASH: "0123456789abcdef0123456789abcdef"
           SESSION_STRING: "ci-import-smoke-test"
         run: python -c "import trading; import main"
+      - name: Build PO Token provider image stage
+        run: docker build --target pot-provider-build -t skachatqr-pot-provider-check .
