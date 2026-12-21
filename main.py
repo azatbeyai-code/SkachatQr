@@ -274,9 +274,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("skachatqr")
 
-bot_session = AiohttpSession(
-    api=TelegramAPIServer.from_base("http://127.0.0.1:8081", is_local=True)
-)
+bot_session = AiohttpSession()
 bot = Bot(token=BOT_TOKEN, session=bot_session)
 dp = Dispatcher()
 user_client = None
