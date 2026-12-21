@@ -740,7 +740,15 @@ def parse_post_link(text: str):
 
 
 
-GOAL_SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"]
+# Five markets, including gold via PAX Gold (PAXG), backed by one fine troy ounce of gold.
+GOAL_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "PAXGUSDT"]
+GOAL_SYMBOL_LABELS = {
+    "BTCUSDT": "₿ BTC",
+    "ETHUSDT": "Ξ ETH",
+    "SOLUSDT": "◎ SOL",
+    "XRPUSDT": "XRP",
+    "PAXGUSDT": "🥇 OLTIN (PAXG)",
+}
 GOAL_INTERVALS = ["5m", "15m", "30m", "1h", "4h"]
 
 GOAL_TEXT = {
@@ -752,7 +760,14 @@ GOAL_TEXT = {
         "short": "🔴 SHORT — tómenge háreket belgileri",
         "hold": "🟡 SIGNAL JOQ — házir kútiw jaqsıraq",
         "error": "⚠️ Bazardan maǵlıwmat alıw múmkin bolmadı. Keyinirek qayta urınıń.",
-        "disclaimer": "Bul texnikalıq analiz, payda kepilligi emes. Riskti ózińiz basqarıń.",
+        "disclaimer": "Bul texnikalıq analiz, payda kepilligi emes. % — indikatorlar sáykesligi, utıw itimallıǵı emes. Riskti ózińiz basqarıń.",
+        "forecast": "🧭 Baǵdar kúshi",
+        "entry": "🎯 Kiriw usınısı",
+        "stop": "🛑 Stop-loss",
+        "tp1": "✅ Birinshi paydanı bekitıw (TP1)",
+        "tp2": "✅ Ekinshi maqset (TP2)",
+        "wait_entry": "⏸ Házir poziciya ashpań — anıq signal joq.",
+        "gold_note": "🥇 OLTIN: PAXG — 1 troya unciya altın menen támiyinlengen token."
     },
     "uz": {
         "choose": "📊 Trading bozorini tanlang:",
@@ -762,7 +777,14 @@ GOAL_TEXT = {
         "short": "🔴 SHORT — pastga harakat belgilari",
         "hold": "🟡 SIGNAL YO‘Q — hozir kutish ma’qul",
         "error": "⚠️ Bozordan ma’lumot olib bo‘lmadi. Keyinroq qayta urinib ko‘ring.",
-        "disclaimer": "Bu texnik tahlil, foyda kafolati emas. Xavfni o‘zingiz boshqaring.",
+        "disclaimer": "Bu texnik tahlil, foyda kafolati emas. % — indikatorlar mosligi, yutish ehtimoli emas. Xavfni o‘zingiz boshqaring.",
+        "forecast": "🧭 Prognoz yo‘nalishi kuchi",
+        "entry": "🎯 Kirish tavsiyasi",
+        "stop": "🛑 Stop-loss",
+        "tp1": "✅ Birinchi foydani yopish (TP1)",
+        "tp2": "✅ Ikkinchi maqsad (TP2)",
+        "wait_entry": "⏸ Hozir pozitsiya ochmang — aniq signal yo‘q.",
+        "gold_note": "🥇 OLTIN: PAXG — 1 troya unsiya oltin bilan ta’minlangan token."
     },
     "ru": {
         "choose": "📊 Выберите рынок:",
@@ -772,7 +794,14 @@ GOAL_TEXT = {
         "short": "🔴 SHORT — признаки движения вниз",
         "hold": "🟡 НЕТ СИГНАЛА — лучше подождать",
         "error": "⚠️ Не удалось получить рыночные данные. Попробуйте позже.",
-        "disclaimer": "Это технический анализ, а не гарантия прибыли. Управляйте риском самостоятельно.",
+        "disclaimer": "Это технический анализ, не гарантия прибыли. % — согласованность индикаторов, а не вероятность выигрыша. Контролируйте риск.",
+        "forecast": "🧭 Сила направления прогноза",
+        "entry": "🎯 Рекомендуемый вход",
+        "stop": "🛑 Stop-loss",
+        "tp1": "✅ Зафиксировать первую цель (TP1)",
+        "tp2": "✅ Вторая цель (TP2)",
+        "wait_entry": "⏸ Пока не открывайте позицию — чёткого сигнала нет.",
+        "gold_note": "🥇 ЗОЛОТО: PAXG — токен, обеспеченный одной тройской унцией золота."
     },
 }
 
@@ -783,11 +812,11 @@ def goal_text(user_id: int, key: str) -> str:
 
 def goal_symbols_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=symbol, callback_data=f"goal_symbol:{symbol}")
+        [InlineKeyboardButton(text=GOAL_SYMBOL_LABELS[symbol], callback_data=f"goal_symbol:{symbol}")
          for symbol in GOAL_SYMBOLS[:2]],
-        [InlineKeyboardButton(text=symbol, callback_data=f"goal_symbol:{symbol}")
+        [InlineKeyboardButton(text=GOAL_SYMBOL_LABELS[symbol], callback_data=f"goal_symbol:{symbol}")
          for symbol in GOAL_SYMBOLS[2:4]],
-        [InlineKeyboardButton(text=GOAL_SYMBOLS[4], callback_data=f"goal_symbol:{GOAL_SYMBOLS[4]}")],
+        [InlineKeyboardButton(text=GOAL_SYMBOL_LABELS[GOAL_SYMBOLS[4]], callback_data=f"goal_symbol:{GOAL_SYMBOLS[4]}")],
     ])
 
 
@@ -818,7 +847,7 @@ async def goal_symbol_handler(callback: CallbackQuery):
         await callback.answer()
         return
     await callback.message.edit_text(
-        f"{symbol}\n\n{goal_text(callback.from_user.id, 'timeframe')}",
+        f"{GOAL_SYMBOL_LABELS[symbol]} · {symbol}\n\n{goal_text(callback.from_user.id, 'gold_note') if symbol == 'PAXGUSDT' else ''}\n{goal_text(callback.from_user.id, 'timeframe')}",
         reply_markup=goal_timeframe_keyboard(symbol),
     )
     await callback.answer()
@@ -845,26 +874,28 @@ async def goal_timeframe_handler(callback: CallbackQuery):
         reasons = "\n".join(f"• {reason}" for reason in result["reasons"]) or "• Mixed indicators"
         lines = [
             f"📊 <b>AI CANDLE ANALYST</b>",
-            f"<b>{symbol}</b> · {interval}",
+            f"<b>{GOAL_SYMBOL_LABELS[symbol]}</b> · {symbol} · {interval}",
             goal_text(callback.from_user.id, heading_key),
-            f"💰 Narx: <code>{_goal_price(result['price'])}</code>",
+            f"💰 Joriy narx: <code>{_goal_price(result['price'])}</code>",
+            f"{goal_text(callback.from_user.id, 'forecast')}: <b>{result['confidence']}%</b>",
             f"📈 RSI(14): <b>{rsi_text}</b>",
-            f"🕯 Sham: <b>{result['pattern']}</b>",
+            f"🕯 Sham tahlili: <b>{result['pattern']}</b>",
             f"📊 EMA 9/21/50: <code>{_goal_price(result['ema9'])} / {_goal_price(result['ema21'])} / {_goal_price(result['ema50'])}</code>",
             f"〽️ MACD: <code>{_goal_price(result['macd'])}</code> · Signal: <code>{_goal_price(result['macd_signal'])}</code>",
-            f"📍 Support: <code>{_goal_price(result['support'])}</code>",
-            f"📍 Resistance: <code>{_goal_price(result['resistance'])}</code>",
-            f"📦 Volume: <b>{result['volume_ratio']:.2f}x</b> average",
-            f"🧭 Analysis score: <b>{result['confidence']}/100</b> (not win probability)",
+            f"📍 Qo‘llab-quvvatlash: <code>{_goal_price(result['support'])}</code>",
+            f"📍 Qarshilik: <code>{_goal_price(result['resistance'])}</code>",
+            f"📦 Hajm: <b>{result['volume_ratio']:.2f}x</b> o‘rtacha",
         ]
         if direction != "WAIT":
             lines.extend([
-                f"🎯 Entry: <code>{_goal_price(result['entry'])}</code>",
-                f"🛑 Stop Loss: <code>{_goal_price(result['stop'])}</code>",
-                f"✅ TP1: <code>{_goal_price(result['target1'])}</code>",
-                f"✅ TP2: <code>{_goal_price(result['target2'])}</code>",
+                f"{goal_text(callback.from_user.id, 'entry')}: <code>{_goal_price(result['entry'])}</code>",
+                f"{goal_text(callback.from_user.id, 'stop')}: <code>{_goal_price(result['stop'])}</code>",
+                f"{goal_text(callback.from_user.id, 'tp1')}: <code>{_goal_price(result['target1'])}</code> (+{result['target1_pct']:.2f}%)",
+                f"{goal_text(callback.from_user.id, 'tp2')}: <code>{_goal_price(result['target2'])}</code> (+{result['target2_pct']:.2f}%)",
             ])
-        lines.extend(["", "<b>Sabablar / Reasons:</b>", reasons, "", goal_text(callback.from_user.id, "disclaimer")])
+        else:
+            lines.append(goal_text(callback.from_user.id, "wait_entry"))
+        lines.extend(["", "<b>Tahlil sabablari / Анализ:</b>", reasons, "", goal_text(callback.from_user.id, "disclaimer")])
         await status.edit_text("\n".join(lines), parse_mode="HTML", reply_markup=goal_symbols_keyboard())
     except Exception:
         error = traceback.format_exc()
