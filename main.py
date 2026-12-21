@@ -754,7 +754,7 @@ GOAL_INTERVALS = ["5m", "15m", "30m", "1h", "4h"]
 GOAL_TEXT = {
     "kaa": {
         "choose": "📊 Trading bazarın tańlań:",
-        "timeframe": "⏱ BTC/kripto ushın waqıt aralıǵın tańlań:",
+        "timeframe": "⏱ Analiz ushın waqıt aralıǵın tańlań:",
         "wait": "⏳ Shamlar hám indikatorlar analiz etilip atır...",
         "long": "🟢 LONG — joqarıǵa háreket belgileri",
         "short": "🔴 SHORT — tómenge háreket belgileri",
@@ -873,22 +873,25 @@ async def goal_timeframe_handler(callback: CallbackQuery):
         rsi_text = f"{result['rsi']:.1f}" if result["rsi"] is not None else "—"
         reasons = "\n".join(f"• {reason}" for reason in result["reasons"]) or "• Mixed indicators"
         lines = [
-            f"📊 <b>AI CANDLE ANALYST</b>",
+            f"📊 <b>MULTI-TIMEFRAME MARKET ANALYST</b>",
             f"<b>{GOAL_SYMBOL_LABELS[symbol]}</b> · {symbol} · {interval}",
             goal_text(callback.from_user.id, heading_key),
             f"💰 Joriy narx: <code>{_goal_price(result['price'])}</code>",
             f"{goal_text(callback.from_user.id, 'forecast')}: <b>{result['confidence']}%</b>",
+            f"🧭 Tasdiq: <b>{result['confirmation_count']}/{result['confirmation_total']}</b> yuqori timeframe",
+            f"📐 ADX(14): <b>{result['adx']:.1f}</b>" if result['adx'] is not None else "📐 ADX(14): —",
+            f"🌐 Manba: <b>{result['data_source']}</b>",
             f"📈 RSI(14): <b>{rsi_text}</b>",
             f"🕯 Sham tahlili: <b>{result['pattern']}</b>",
             f"📊 EMA 9/21/50: <code>{_goal_price(result['ema9'])} / {_goal_price(result['ema21'])} / {_goal_price(result['ema50'])}</code>",
             f"〽️ MACD: <code>{_goal_price(result['macd'])}</code> · Signal: <code>{_goal_price(result['macd_signal'])}</code>",
             f"📍 Qo‘llab-quvvatlash: <code>{_goal_price(result['support'])}</code>",
             f"📍 Qarshilik: <code>{_goal_price(result['resistance'])}</code>",
-            f"📦 Hajm: <b>{result['volume_ratio']:.2f}x</b> o‘rtacha",
+            f"📦 {'Tick volume' if result['volume_kind'] == 'tick volume' else 'Bozor hajmi'}: <b>{result['volume_ratio']:.2f}x</b> o‘rtacha",
         ]
         if direction != "WAIT":
             lines.extend([
-                f"{goal_text(callback.from_user.id, 'entry')}: <code>{_goal_price(result['entry'])}</code>",
+                f"{goal_text(callback.from_user.id, 'entry')}: <code>{_goal_price(result['entry_low'])} – {_goal_price(result['entry_high'])}</code>",
                 f"{goal_text(callback.from_user.id, 'stop')}: <code>{_goal_price(result['stop'])}</code>",
                 f"{goal_text(callback.from_user.id, 'tp1')}: <code>{_goal_price(result['target1'])}</code> ({result['target1_pct']:+.2f}%)",
                 f"{goal_text(callback.from_user.id, 'tp2')}: <code>{_goal_price(result['target2'])}</code> ({result['target2_pct']:+.2f}%)",
