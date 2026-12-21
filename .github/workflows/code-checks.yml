@@ -19,3 +19,10 @@ jobs:
           pip install -r requirements.txt
       - name: Compile Python files
         run: python -m compileall -q .
+      - name: Import application modules
+        env:
+          BOT_TOKEN: "123456:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+          API_ID: "12345"
+          API_HASH: "0123456789abcdef0123456789abcdef"
+          SESSION_STRING: "ci-import-smoke-test"
+        run: python -c "import trading; import main"
