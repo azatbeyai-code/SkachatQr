@@ -230,14 +230,26 @@ def _fetch_closed_candles(symbol, interval):
         now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
         # Binance kline close-time is field 6; never use a still-forming candle.
         rows = [r for r in rows if isinstance(r, list) and len(r) > 6 and int(r[6]) < now_ms]
+        if not rows:
+            raise RuntimeError(f"{symbol} {interval}: no closed Binance candles")
+        frame_seconds = {
+            "5m": 300, "15m": 900, "30m": 1800,
+            "1h": 3600, "4h": 14400, "1d": 86400,
+        }[interval]
+        latest_close_ms = int(rows[-1][6])
+        age_seconds = (now_ms - latest_close_ms) / 1000
+        if age_seconds < -60 or age_seconds > max(frame_seconds * 2, 900):
+            raise RuntimeError(
+                f"{symbol} {interval}: latest closed Binance candle is stale or has an invalid timestamp."
+            )
         candles = [(float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])) for r in rows]
     if len(candles) < 80:
         raise RuntimeError(f"{symbol} {interval}: insufficient closed candles ({len(candles)})")
     for o, h, low, c, v in candles:
         if not all(map(lambda x: x == x and abs(x) != float("inf"), (o, h, low, c, v))):
             raise RuntimeError(f"{symbol} {interval}: non-finite candle values")
-        if low <= 0 or h < max(o, c, low) or low > min(o, c):
-            raise RuntimeError(f"{symbol} {interval}: inconsistent OHLC candle")
+        if low <= 0 or v < 0 or h < max(o, c, low) or low > min(o, c):
+            raise RuntimeError(f"{symbol} {interval}: inconsistent OHLCV candle")
     return candles
 
 
