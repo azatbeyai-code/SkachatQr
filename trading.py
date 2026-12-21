@@ -3,7 +3,6 @@
 Uses public Binance spot klines only; it never places orders.
 """
 import json
-import math
 from urllib.request import Request, urlopen
 
 
@@ -41,8 +40,8 @@ def _rsi(values, period=14):
 
 def _candle_pattern(candles):
     previous, current = candles[-2], candles[-1]
-    po, ph, pl, pc = previous
-    o, h, low, close = current
+    po, ph, pl, pc = previous[:4]
+    o, h, low, close = current[:4]
     body = abs(close - o)
     span = max(h - low, 1e-12)
     upper = h - max(o, close)
