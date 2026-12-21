@@ -17,6 +17,8 @@ from pathlib import Path
 import imageio_ffmpeg
 
 from aiogram import Bot, Dispatcher, F
+from aiogram.client.telegram import TelegramAPIServer
+from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ChatAction
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from aiogram.filters import Command, CommandStart
@@ -38,10 +40,18 @@ API_ID = int(os.getenv("API_ID", "0"))
 API_HASH = os.getenv("API_HASH", "").strip()
 SESSION_STRING = os.getenv("SESSION_STRING", "").strip()
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0") or 0)
-SETTINGS_PATH = Path(__file__).parent / "settings.json"
-LAST_VIDEOS_PATH = Path(__file__).parent / "last_videos.json"
+APP_DIR = Path(__file__).parent
+DATA_DIR = Path(os.getenv("SKACHATQR_DATA_DIR", "/data"))
+try:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if not os.access(DATA_DIR, os.W_OK):
+        DATA_DIR = APP_DIR
+except OSError:
+    DATA_DIR = APP_DIR
 
-LANGUAGES_PATH = Path(__file__).parent / "languages.json"
+SETTINGS_PATH = DATA_DIR / "settings.json"
+LAST_VIDEOS_PATH = DATA_DIR / "last_videos.json"
+LANGUAGES_PATH = DATA_DIR / "languages.json"
 TEXTS = {
 "kaa":{"choose":"🌐 Tilıńizdi tańlań:","welcome":"Assalawma aleykum, {name}! 👋\n\n✨ Kerekli nárseni tabıw endi ańsat!\nInstagram hám TikToktaǵı qızıqlı videolardı, YouTube jazbaların yamasa Telegramdaǵı postlardıńızdıń siltemesin jiberiń — bot sizge kerekli nusqasın tayarlap beredi.\n\n🎵 Qosıqtı tanıw — videodaǵı áwenge qulaq salıp, qosıqtıń atın tabadı.\n🎥 Video xabar — tańlaǵan videonı Telegramnıń domalaq video xabarına aylandıradı.\n🎧 Dawıstı bólek alıw — videodaǵı dawıstı audio etip beredi.\n\nSiltemeni jiberiń, qalǵanın bot ózi retlestiredi. Xızmetlerdi video kelgennen keyin tańlay alasız.","cancel":"❌ Biykar etiw","video":"📥 Video sizge tayarlanıp atır","file":"📥 Fayl sizge tayarlanıp atır","platform_status":"⏳ Silteme tekserilip, video tayarlanıp atır...","audio_prompt":"🎵 Videodaǵı dawıstı bólek jibereyinbe?","audio_yes":"🎵 Awa, kerek","audio_no":"❌ Kerek emes","video_note_prompt":"🎥 Bul videonı Telegramnıń domalaq video xabarı etip jiberip bereyinbe?","video_note_yes":"🎥 Awa, kerek","video_note_no":"❌ Kerek emes","video_note_too_long":"Keshiriń, bul video biraz uzın eken. Telegramnıń domalaq video xabarı qısqa bolıwı kerek, sonlıqtan sizge onıń bas bólimin ǵana tayarlap jiberemen. 🙂","video_note_sent":"Video xabar jiberildi!","language_saved":"✅ Til saqlandı!"},
 "uz":{"choose":"🌐 Tilni tanlang:","welcome":"Assalomu alaykum, {name}! 👋\n\n📥 VIDEO VA MEDIA YUKLASH\nInstagram — Reels va ochiq postlar.\nTikTok — videolar.\nYouTube — video va audio.\nTelegram — kanal va postlardan media.\nBoshqa saytlar — Super Download.\n\n🎵 Audio qidirish — videodagi qo‘shiqni topadi va 5 ta variant beradi.\n🎥 Video xabar — oxirgi videoni Telegram video xabariga aylantiradi (60 soniyagacha).\n🎧 Audio skachat — oxirgi videodan MP3 ajratadi.\n\nHavolani yuboring — platforma avtomatik aniqlanadi. Xizmatlar pastdagi menyuda.","cancel":"❌ Bekor qilish","video":"📥 Video yuklanmoqda","file":"📥 Fayl yuklanmoqda","platform_status":"⏳ Havola tekshirilmoqda, media yuklanmoqda...","audio_prompt":"🎵 Videodan audio kerakmi?","audio_yes":"🎵 Ha, kerak","audio_no":"❌ Kerak emas","video_note_prompt":"🎥 Bu videoni Telegram dumaloq xabariga aylantirib beraymi?","video_note_yes":"🎥 Ha, kerak","video_note_no":"❌ Kerak emas","video_note_too_long":"Kechirasiz, bu video dumaloq xabar uchun biroz uzun ekan. Uning bosh qismini tayyorlab beraman. 🙂","video_note_sent":"Video xabar yuborildi!","language_saved":"✅ Til saqlandi!"},
@@ -264,7 +274,10 @@ logging.basicConfig(
 )
 logger = logging.getLogger("skachatqr")
 
-bot = Bot(token=BOT_TOKEN)
+bot_session = AiohttpSession(
+    api=TelegramAPIServer.from_base("http://127.0.0.1:8081", is_local=True)
+)
+bot = Bot(token=BOT_TOKEN, session=bot_session)
 dp = Dispatcher()
 user_client = None
 archive_chat_id = None
@@ -740,7 +753,7 @@ def parse_post_link(text: str):
 
 
 
-# Five markets, including gold via PAX Gold (XAUUSD), backed by one fine troy ounce of gold.
+# Five markets: four Binance Spot pairs and XAUUSD from the BiQuote broker/CFD feed.
 GOAL_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUUSD"]
 GOAL_SYMBOL_LABELS = {
     "BTCUSDT": "₿ BTC",
@@ -767,7 +780,7 @@ GOAL_TEXT = {
         "tp1": "✅ Birinshi paydanı bekitıw (TP1)",
         "tp2": "✅ Ekinshi maqset (TP2)",
         "wait_entry": "⏸ Házir poziciya ashpań — anıq signal joq.",
-        "gold_note": "🥇 OLTIN: XAUUSD — spot altın / AQSH dolları. Maǵlıwmat MT5 forex feedinen alınadı."
+        "gold_note": "🥇 OLTIN: XAUUSD — oltin/USD broker CFD narxi. Maǵlıwmat BiQuote feedinen alınadı; birjadaǵı spot narx emes."
     },
     "uz": {
         "choose": "📊 Trading bozorini tanlang:",
@@ -784,7 +797,7 @@ GOAL_TEXT = {
         "tp1": "✅ Birinchi foydani yopish (TP1)",
         "tp2": "✅ Ikkinchi maqsad (TP2)",
         "wait_entry": "⏸ Hozir pozitsiya ochmang — aniq signal yo‘q.",
-        "gold_note": "🥇 OLTIN: XAUUSD — spot oltin / AQSH dollari. Ma’lumot MT5 forex oqimidan olinadi."
+        "gold_note": "🥇 OLTIN: XAUUSD — oltin/USD broker CFD narxi. Ma’lumot BiQuote oqimidan olinadi; birjadagi spot narx emas."
     },
     "ru": {
         "choose": "📊 Выберите рынок:",
@@ -801,7 +814,7 @@ GOAL_TEXT = {
         "tp1": "✅ Зафиксировать первую цель (TP1)",
         "tp2": "✅ Вторая цель (TP2)",
         "wait_entry": "⏸ Пока не открывайте позицию — чёткого сигнала нет.",
-        "gold_note": "🥇 ЗОЛОТО: XAUUSD — спотовое золото к доллару США. Данные поступают из потока MT5."
+        "gold_note": "🥇 ЗОЛОТО: XAUUSD — брокерская CFD-котировка золота к доллару США из потока BiQuote, не биржевая спотовая цена."
     },
 }
 
