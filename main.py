@@ -890,8 +890,8 @@ async def goal_timeframe_handler(callback: CallbackQuery):
             lines.extend([
                 f"{goal_text(callback.from_user.id, 'entry')}: <code>{_goal_price(result['entry'])}</code>",
                 f"{goal_text(callback.from_user.id, 'stop')}: <code>{_goal_price(result['stop'])}</code>",
-                f"{goal_text(callback.from_user.id, 'tp1')}: <code>{_goal_price(result['target1'])}</code> (+{result['target1_pct']:.2f}%)",
-                f"{goal_text(callback.from_user.id, 'tp2')}: <code>{_goal_price(result['target2'])}</code> (+{result['target2_pct']:.2f}%)",
+                f"{goal_text(callback.from_user.id, 'tp1')}: <code>{_goal_price(result['target1'])}</code> ({result['target1_pct']:+.2f}%)",
+                f"{goal_text(callback.from_user.id, 'tp2')}: <code>{_goal_price(result['target2'])}</code> ({result['target2_pct']:+.2f}%)",
             ])
         else:
             lines.append(goal_text(callback.from_user.id, "wait_entry"))
