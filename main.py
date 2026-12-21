@@ -740,14 +740,14 @@ def parse_post_link(text: str):
 
 
 
-# Five markets, including gold via PAX Gold (PAXG), backed by one fine troy ounce of gold.
-GOAL_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "PAXGUSDT"]
+# Five markets, including gold via PAX Gold (XAUUSD), backed by one fine troy ounce of gold.
+GOAL_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUUSD"]
 GOAL_SYMBOL_LABELS = {
     "BTCUSDT": "₿ BTC",
     "ETHUSDT": "Ξ ETH",
     "SOLUSDT": "◎ SOL",
     "XRPUSDT": "XRP",
-    "PAXGUSDT": "🥇 OLTIN (PAXG)",
+    "XAUUSD": "🥇 OLTIN (XAUUSD)",
 }
 GOAL_INTERVALS = ["5m", "15m", "30m", "1h", "4h"]
 
@@ -767,7 +767,7 @@ GOAL_TEXT = {
         "tp1": "✅ Birinshi paydanı bekitıw (TP1)",
         "tp2": "✅ Ekinshi maqset (TP2)",
         "wait_entry": "⏸ Házir poziciya ashpań — anıq signal joq.",
-        "gold_note": "🥇 OLTIN: PAXG — 1 troya unciya altın menen támiyinlengen token."
+        "gold_note": "🥇 OLTIN: XAUUSD — spot altın / AQSH dolları. Maǵlıwmat MT5 forex feedinen alınadı."
     },
     "uz": {
         "choose": "📊 Trading bozorini tanlang:",
@@ -784,7 +784,7 @@ GOAL_TEXT = {
         "tp1": "✅ Birinchi foydani yopish (TP1)",
         "tp2": "✅ Ikkinchi maqsad (TP2)",
         "wait_entry": "⏸ Hozir pozitsiya ochmang — aniq signal yo‘q.",
-        "gold_note": "🥇 OLTIN: PAXG — 1 troya unsiya oltin bilan ta’minlangan token."
+        "gold_note": "🥇 OLTIN: XAUUSD — spot oltin / AQSH dollari. Ma’lumot MT5 forex oqimidan olinadi."
     },
     "ru": {
         "choose": "📊 Выберите рынок:",
@@ -801,7 +801,7 @@ GOAL_TEXT = {
         "tp1": "✅ Зафиксировать первую цель (TP1)",
         "tp2": "✅ Вторая цель (TP2)",
         "wait_entry": "⏸ Пока не открывайте позицию — чёткого сигнала нет.",
-        "gold_note": "🥇 ЗОЛОТО: PAXG — токен, обеспеченный одной тройской унцией золота."
+        "gold_note": "🥇 ЗОЛОТО: XAUUSD — спотовое золото к доллару США. Данные поступают из потока MT5."
     },
 }
 
@@ -847,7 +847,7 @@ async def goal_symbol_handler(callback: CallbackQuery):
         await callback.answer()
         return
     await callback.message.edit_text(
-        f"{GOAL_SYMBOL_LABELS[symbol]} · {symbol}\n\n{goal_text(callback.from_user.id, 'gold_note') if symbol == 'PAXGUSDT' else ''}\n{goal_text(callback.from_user.id, 'timeframe')}",
+        f"{GOAL_SYMBOL_LABELS[symbol]} · {symbol}\n\n{goal_text(callback.from_user.id, 'gold_note') if symbol == 'XAUUSD' else ''}\n{goal_text(callback.from_user.id, 'timeframe')}",
         reply_markup=goal_timeframe_keyboard(symbol),
     )
     await callback.answer()
