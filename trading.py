@@ -178,3 +178,238 @@ def analyze_candles(symbol, interval):
         "entry": entry, "stop": stop, "target1": target1, "target2": target2,
         "reasons": reasons,
     }
+
+
+# Conservative multi-timeframe signal engine. The original public API remains unchanged.
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+
+
+def _fetch_closed_candles(symbol, interval):
+    """Return chronological, closed OHLCV candles; fail closed on malformed feeds."""
+    if symbol == "XAUUSD":
+        url = f"https://biquote.io/api/{symbol}/ohlc?interval={interval}&limit=220"
+        request = Request(url, headers={"User-Agent": "SkachatQr-Trading-Analyst/2.0"})
+        with urlopen(request, timeout=18) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        bars = payload.get("bars", []) if isinstance(payload, dict) else []
+        candles = [
+            (float(b["open"]), float(b["high"]), float(b["low"]),
+             float(b["close"]), float(b.get("tickVolume") or b.get("volume") or 0))
+            for b in reversed(bars)
+            if isinstance(b, dict) and not b.get("isOpen", False)
+        ]
+    else:
+        url = f"{BINANCE_KLINES_URL}?symbol={symbol}&interval={interval}&limit=220"
+        request = Request(url, headers={"User-Agent": "SkachatQr-Trading-Analyst/2.0"})
+        with urlopen(request, timeout=15) as response:
+            rows = json.loads(response.read().decode("utf-8"))
+        if not isinstance(rows, list):
+            raise RuntimeError(f"{symbol} {interval}: invalid candle response")
+        now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+        # Binance kline close-time is field 6; never use a still-forming candle.
+        rows = [r for r in rows if isinstance(r, list) and len(r) > 6 and int(r[6]) < now_ms]
+        candles = [(float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])) for r in rows]
+    if len(candles) < 80:
+        raise RuntimeError(f"{symbol} {interval}: insufficient closed candles ({len(candles)})")
+    for o, h, low, c, v in candles:
+        if not all(map(lambda x: x == x and abs(x) != float("inf"), (o, h, low, c, v))):
+            raise RuntimeError(f"{symbol} {interval}: non-finite candle values")
+        if low <= 0 or h < max(o, c, low) or low > min(o, c):
+            raise RuntimeError(f"{symbol} {interval}: inconsistent OHLC candle")
+    return candles
+
+
+def _adx_value(candles, period=14):
+    if len(candles) < period * 2 + 2:
+        return None
+    plus_dm, minus_dm, trs = [], [], []
+    for i in range(1, len(candles)):
+        _, ph, pl, pc, _ = candles[i - 1]
+        _, high, low, close, _ = candles[i]
+        up, down = high - ph, pl - low
+        plus_dm.append(up if up > down and up > 0 else 0.0)
+        minus_dm.append(down if down > up and down > 0 else 0.0)
+        trs.append(max(high - low, abs(high - pc), abs(low - pc)))
+    tr_s = sum(trs[:period])
+    plus_s, minus_s = sum(plus_dm[:period]), sum(minus_dm[:period])
+    dx_values = []
+    for i in range(period, len(trs)):
+        if i > period:
+            tr_s = tr_s - tr_s / period + trs[i]
+            plus_s = plus_s - plus_s / period + plus_dm[i]
+            minus_s = minus_s - minus_s / period + minus_dm[i]
+        if tr_s <= 0:
+            dx_values.append(0.0)
+        else:
+            pdi, mdi = 100 * plus_s / tr_s, 100 * minus_s / tr_s
+            dx_values.append(100 * abs(pdi - mdi) / max(pdi + mdi, 1e-12))
+    if len(dx_values) < period:
+        return None
+    value = sum(dx_values[:period]) / period
+    for dx in dx_values[period:]:
+        value = (value * (period - 1) + dx) / period
+    return value
+
+
+def _snapshot(candles):
+    closes = [c[3] for c in candles]
+    volumes = [c[4] for c in candles]
+    e9, e21, e50 = _ema(closes, 9), _ema(closes, 21), _ema(closes, 50)
+    rsi = _rsi(closes)
+    fast, slow = _ema(closes, 12), _ema(closes, 26)
+    macd = [a - b if a is not None and b is not None else None for a, b in zip(fast, slow)]
+    valid_macd = [x for x in macd if x is not None]
+    macd_signal_values = _ema(valid_macd, 9)
+    macd_now = valid_macd[-1]
+    macd_signal = macd_signal_values[-1]
+    ranges = []
+    for i in range(1, len(candles)):
+        high, low, prev = candles[i][1], candles[i][2], candles[i - 1][3]
+        ranges.append(max(high - low, abs(high - prev), abs(low - prev)))
+    atr = sum(ranges[-14:]) / 14
+    adx = _adx_value(candles)
+    pattern, pattern_bias = _candle_pattern(candles)
+    avg_volume = sum(volumes[-21:-1]) / 20
+    volume_ratio = volumes[-1] / avg_volume if avg_volume > 0 else 0.0
+    price = closes[-1]
+    # Directional score deliberately excludes candle pattern from the core trend vote.
+    score = 0
+    if e9[-1] > e21[-1] > e50[-1] and price > e21[-1]:
+        score += 2
+    elif e9[-1] < e21[-1] < e50[-1] and price < e21[-1]:
+        score -= 2
+    if macd_now > macd_signal and macd_now > 0:
+        score += 1
+    elif macd_now < macd_signal and macd_now < 0:
+        score -= 1
+    if rsi is not None:
+        if 54 <= rsi <= 68:
+            score += 1
+        elif 32 <= rsi <= 46:
+            score -= 1
+    if adx is not None and adx >= 18:
+        if e9[-1] > e21[-1]:
+            score += 1
+        elif e9[-1] < e21[-1]:
+            score -= 1
+    if volume_ratio >= 1.20:
+        if closes[-1] > candles[-1][0]:
+            score += 1
+        elif closes[-1] < candles[-1][0]:
+            score -= 1
+    if pattern_bias == "bullish":
+        score += 1
+    elif pattern_bias == "bearish":
+        score -= 1
+    support = min(c[2] for c in candles[-30:])
+    resistance = max(c[1] for c in candles[-30:])
+    return {
+        "price": price, "ema9": e9[-1], "ema21": e21[-1], "ema50": e50[-1],
+        "rsi": rsi, "macd": macd_now, "macd_signal": macd_signal,
+        "atr": atr, "adx": adx, "pattern": pattern, "pattern_bias": pattern_bias,
+        "volume_ratio": volume_ratio, "support": support, "resistance": resistance,
+        "score": score,
+    }
+
+
+def analyze_candles(symbol, interval):
+    """Multi-timeframe, risk-filtered analysis. It never places orders."""
+    symbol, interval = str(symbol).upper(), str(interval)
+    if symbol not in ALLOWED_SYMBOLS or interval not in ALLOWED_INTERVALS:
+        raise ValueError("Unsupported market or timeframe.")
+    # The selected chart is checked against two higher timeframes where available.
+    confirmations = {
+        "5m": ["15m", "1h"], "15m": ["1h", "4h"],
+        "30m": ["1h", "4h"], "1h": ["4h", "1d"], "4h": ["1d"],
+    }[interval]
+    frames = [interval] + confirmations
+    with ThreadPoolExecutor(max_workers=len(frames)) as pool:
+        futures = [pool.submit(_fetch_closed_candles, symbol, frame) for frame in frames]
+        candles_by_frame = [future.result() for future in futures]
+    snaps = [_snapshot(c) for c in candles_by_frame]
+    primary = snaps[0]
+    higher = snaps[1:]
+    price, atr = primary["price"], primary["atr"]
+    if not price or atr <= 0:
+        raise RuntimeError("Invalid price or ATR; refusing to create a signal.")
+
+    def bias(s):
+        if s["score"] >= 2 and s["ema9"] > s["ema21"] and s["price"] > s["ema21"]:
+            return "LONG"
+        if s["score"] <= -2 and s["ema9"] < s["ema21"] and s["price"] < s["ema21"]:
+            return "SHORT"
+        return "WAIT"
+
+    primary_bias = bias(primary)
+    higher_biases = [bias(s) for s in higher]
+    confirmations_text = [f"{frame}: {b}" for frame, b in zip(confirmations, higher_biases)]
+    aligned = bool(higher_biases) and all(b == primary_bias and b != "WAIT" for b in higher_biases)
+    reasons = []
+    if primary["ema9"] > primary["ema21"] > primary["ema50"]:
+        reasons.append("EMA 9/21/50 trend bullish")
+    elif primary["ema9"] < primary["ema21"] < primary["ema50"]:
+        reasons.append("EMA 9/21/50 trend bearish")
+    else:
+        reasons.append("EMA trend is mixed")
+    reasons.append(f"MACD {'bullish' if primary['macd'] > primary['macd_signal'] else 'bearish'}")
+    reasons.append(f"ADX {primary['adx']:.1f}" if primary["adx"] is not None else "ADX unavailable")
+    reasons.append(primary["pattern"])
+    reasons.extend(confirmations_text)
+    if primary["volume_ratio"] >= 1.2:
+        reasons.append("Volume confirms the latest move")
+    else:
+        reasons.append("Volume confirmation is weak")
+
+    direction = primary_bias if aligned else "WAIT"
+    # Avoid chasing an already extended candle; wait for a pullback/retest.
+    extension_atr = abs(price - primary["ema21"]) / atr
+    if direction != "WAIT" and extension_atr > 1.25:
+        reasons.append("Price is overextended from EMA21; wait for pullback")
+        direction = "WAIT"
+    if primary["adx"] is None or primary["adx"] < 18:
+        reasons.append("Trend strength is too weak")
+        direction = "WAIT"
+    if primary["rsi"] is not None and (
+        (direction == "LONG" and primary["rsi"] >= 72) or
+        (direction == "SHORT" and primary["rsi"] <= 28)
+    ):
+        reasons.append("RSI is stretched; entry risk is elevated")
+        direction = "WAIT"
+
+    entry = stop = target1 = target2 = None
+    entry_low = entry_high = None
+    if direction == "LONG":
+        # Pullback zone near EMA21; do not imply a market order at the current price.
+        entry_low, entry_high = sorted((primary["ema21"] - 0.10 * atr, primary["ema21"] + 0.15 * atr))
+        entry = (entry_low + entry_high) / 2
+        stop = min(primary["support"] - 0.15 * atr, entry - 1.35 * atr)
+        risk = entry - stop
+        target1, target2 = entry + 1.5 * risk, entry + 2.2 * risk
+    elif direction == "SHORT":
+        entry_low, entry_high = sorted((primary["ema21"] - 0.15 * atr, primary["ema21"] + 0.10 * atr))
+        entry = (entry_low + entry_high) / 2
+        stop = max(primary["resistance"] + 0.15 * atr, entry + 1.35 * atr)
+        risk = stop - entry
+        target1, target2 = entry - 1.5 * risk, entry - 2.2 * risk
+
+    # Strength is an indicator-agreement score, never a win-probability estimate.
+    agreement = sum(1 for b in higher_biases if b == primary_bias and b != "WAIT")
+    strength = min(95, 55 + 10 * agreement + min(15, max(0, abs(primary["score"]) - 2) * 5)) if direction != "WAIT" else 0
+    return {
+        "symbol": symbol, "interval": interval, "price": price, "direction": direction,
+        "confidence": strength, "pattern": primary["pattern"], "rsi": primary["rsi"],
+        "ema9": primary["ema9"], "ema21": primary["ema21"], "ema50": primary["ema50"],
+        "macd": primary["macd"], "macd_signal": primary["macd_signal"],
+        "volume_ratio": primary["volume_ratio"],
+        "volume_kind": "tick volume" if symbol == "XAUUSD" else "exchange volume",
+        "data_source": "biquote MT5 feed" if symbol == "XAUUSD" else "Binance Spot",
+        "support": primary["support"], "resistance": primary["resistance"], "atr": atr,
+        "adx": primary["adx"], "entry": entry, "entry_low": entry_low, "entry_high": entry_high,
+        "stop": stop, "target1": target1, "target2": target2,
+        "target1_pct": ((target1 - entry) / entry * 100) if target1 is not None else None,
+        "target2_pct": ((target2 - entry) / entry * 100) if target2 is not None else None,
+        "reasons": reasons, "confirmations": confirmations_text,
+        "confirmation_count": agreement, "confirmation_total": len(higher_biases),
+        "signal_quality": "confirmed" if direction != "WAIT" else "no_trade",
+    }
