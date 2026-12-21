@@ -865,6 +865,84 @@ def goal_text(user_id: int, key: str) -> str:
     return GOAL_TEXT.get(language, GOAL_TEXT["kaa"])[key]
 
 
+GOAL_REASON_LABELS = {
+    "kaa": {
+        "EMA 9/21/50 trend bullish": "EMA 9/21/50 joqarı baǵdarda",
+        "EMA 9/21/50 trend bearish": "EMA 9/21/50 tómen baǵdarda",
+        "EMA trend is mixed": "EMA baǵdarı aralas",
+        "MACD bullish": "MACD joqarı baǵdardı qollaydı",
+        "MACD bearish": "MACD tómen baǵdardı qollaydı",
+        "ADX unavailable": "ADX maǵlıwmatı joq",
+        "Volume confirms the latest move": "Sawda kólemi házirgi háreketti tastıyıqlaydı",
+        "Volume confirmation is weak": "Sawda kólemi tastıyıqlawı kúshsiz",
+        "Price is overextended from EMA21; wait for pullback": "Baha EMA21-den uzaqlasqan; qaytıwın kútiń",
+        "Trend strength is too weak": "Trend kúshi jetkiliksiz",
+        "RSI is stretched; entry risk is elevated": "RSI shekke jaqın; kiriw qáwpi joqarı",
+        "Bullish Engulfing": "Ósiwdi qamtıwshı sham",
+        "Bearish Engulfing": "Túsimdi qamtıwshı sham",
+        "Hammer": "Balǵa shamı",
+        "Shooting Star": "Juldız shamı",
+        "Doji": "Doji shamı",
+        "No clear pattern": "Anıq sham úlgisi joq",
+    },
+    "uz": {
+        "EMA 9/21/50 trend bullish": "EMA 9/21/50 yuqoriga yo‘nalgan",
+        "EMA 9/21/50 trend bearish": "EMA 9/21/50 pastga yo‘nalgan",
+        "EMA trend is mixed": "EMA yo‘nalishi aralash",
+        "MACD bullish": "MACD yuqoriga harakatni qo‘llaydi",
+        "MACD bearish": "MACD pastga harakatni qo‘llaydi",
+        "ADX unavailable": "ADX ma’lumoti yo‘q",
+        "Volume confirms the latest move": "Savdo hajmi so‘nggi harakatni tasdiqlaydi",
+        "Volume confirmation is weak": "Savdo hajmi tasdig‘i kuchsiz",
+        "Price is overextended from EMA21; wait for pullback": "Narx EMA21 dan uzoqlashgan; qaytishini kuting",
+        "Trend strength is too weak": "Trend kuchi yetarli emas",
+        "RSI is stretched; entry risk is elevated": "RSI chegaraga yaqin; kirish xavfi yuqori",
+        "Bullish Engulfing": "Yuqoriga yutuvchi sham",
+        "Bearish Engulfing": "Pastga yutuvchi sham",
+        "Hammer": "Bolg‘a sham",
+        "Shooting Star": "Otuvchi yulduz sham",
+        "Doji": "Doji sham",
+        "No clear pattern": "Aniq sham shakli yo‘q",
+    },
+    "ru": {
+        "EMA 9/21/50 trend bullish": "EMA 9/21/50 направлены вверх",
+        "EMA 9/21/50 trend bearish": "EMA 9/21/50 направлены вниз",
+        "EMA trend is mixed": "Направление EMA смешанное",
+        "MACD bullish": "MACD подтверждает движение вверх",
+        "MACD bearish": "MACD подтверждает движение вниз",
+        "ADX unavailable": "Данные ADX недоступны",
+        "Volume confirms the latest move": "Объём подтверждает последнее движение",
+        "Volume confirmation is weak": "Подтверждение объёмом слабое",
+        "Price is overextended from EMA21; wait for pullback": "Цена далеко от EMA21; дождитесь отката",
+        "Trend strength is too weak": "Сила тренда недостаточна",
+        "RSI is stretched; entry risk is elevated": "RSI близок к экстремуму; риск входа повышен",
+        "Bullish Engulfing": "Бычье поглощение",
+        "Bearish Engulfing": "Медвежье поглощение",
+        "Hammer": "Молот",
+        "Shooting Star": "Падающая звезда",
+        "Doji": "Доджи",
+        "No clear pattern": "Чёткого свечного паттерна нет",
+    },
+}
+
+
+def goal_reason(user_id: int, reason: str) -> str:
+    language = user_languages.get(str(user_id), "kaa")
+    translations = GOAL_REASON_LABELS.get(language, GOAL_REASON_LABELS["kaa"])
+    if reason.startswith("ADX "):
+        return f"ADX: {reason[4:]}"
+    timeframe_match = re.fullmatch(r"(5m|15m|30m|1h|4h|1d): (LONG|SHORT|WAIT)", reason)
+    if timeframe_match:
+        frame, direction = timeframe_match.groups()
+        direction_text = {
+            "kaa": {"LONG": "joqarı", "SHORT": "tómen", "WAIT": "signal joq"},
+            "uz": {"LONG": "yuqoriga", "SHORT": "pastga", "WAIT": "signal yo‘q"},
+            "ru": {"LONG": "вверх", "SHORT": "вниз", "WAIT": "нет сигнала"},
+        }.get(language, {}).get(direction, direction)
+        return f"{frame}: {direction_text}"
+    return translations.get(reason, reason)
+
+
 def goal_symbols_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=GOAL_SYMBOL_LABELS[symbol], callback_data=f"goal_symbol:{symbol}")
@@ -926,7 +1004,7 @@ async def goal_timeframe_handler(callback: CallbackQuery):
         direction = result["direction"]
         heading_key = "long" if direction == "LONG" else "short" if direction == "SHORT" else "hold"
         rsi_text = f"{result['rsi']:.1f}" if result["rsi"] is not None else "—"
-        reasons = "\n".join(f"• {reason}" for reason in result["reasons"]) or f"• {goal_label(callback.from_user.id, 'mixed')}"
+        reasons = "\n".join(f"• {goal_reason(callback.from_user.id, reason)}" for reason in result["reasons"]) or f"• {goal_label(callback.from_user.id, 'mixed')}"
         lines = [
             f"<b>{goal_label(callback.from_user.id, 'analyst')}</b>",
             f"<b>{GOAL_SYMBOL_LABELS[symbol]}</b> · {symbol} · {interval}",
@@ -937,7 +1015,7 @@ async def goal_timeframe_handler(callback: CallbackQuery):
             f"{goal_label(callback.from_user.id, 'adx')}: <b>{result['adx']:.1f}</b>" if result['adx'] is not None else f"{goal_label(callback.from_user.id, 'adx')}: —",
             f"{goal_label(callback.from_user.id, 'source')}: <b>{result['data_source']}</b>",
             f"{goal_label(callback.from_user.id, 'rsi')}: <b>{rsi_text}</b>",
-            f"{goal_label(callback.from_user.id, 'pattern')}: <b>{result['pattern']}</b>",
+            f"{goal_label(callback.from_user.id, 'pattern')}: <b>{goal_reason(callback.from_user.id, result['pattern'])}</b>",
             f"{goal_label(callback.from_user.id, 'ema')}: <code>{_goal_price(result['ema9'])} / {_goal_price(result['ema21'])} / {_goal_price(result['ema50'])}</code>",
             f"{goal_label(callback.from_user.id, 'macd')}: <code>{_goal_price(result['macd'])}</code> · Signal: <code>{_goal_price(result['macd_signal'])}</code>",
             f"{goal_label(callback.from_user.id, 'support')}: <code>{_goal_price(result['support'])}</code>",
