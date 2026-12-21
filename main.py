@@ -29,6 +29,7 @@ from dotenv import load_dotenv
 from pyrogram import Client, raw, utils
 from pyrogram.errors import MessageEmpty, MessageIdInvalid, PeerIdInvalid
 from shazamio import Shazam
+from trading import analyze_candles, ALLOWED_SYMBOLS
 
 load_dotenv()
 
@@ -736,6 +737,143 @@ def parse_post_link(text: str):
     private_channel_id, username, message_id = match.groups()
     chat_id = int(f"-100{private_channel_id}") if private_channel_id else username
     return chat_id, int(message_id)
+
+
+
+GOAL_SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"]
+GOAL_INTERVALS = ["5m", "15m", "30m", "1h", "4h"]
+
+GOAL_TEXT = {
+    "kaa": {
+        "choose": "📊 Trading bazarın tańlań:",
+        "timeframe": "⏱ BTC/kripto ushın waqıt aralıǵın tańlań:",
+        "wait": "⏳ Shamlar hám indikatorlar analiz etilip atır...",
+        "long": "🟢 LONG — joqarıǵa háreket belgileri",
+        "short": "🔴 SHORT — tómenge háreket belgileri",
+        "hold": "🟡 SIGNAL JOQ — házir kútiw jaqsıraq",
+        "error": "⚠️ Bazardan maǵlıwmat alıw múmkin bolmadı. Keyinirek qayta urınıń.",
+        "disclaimer": "Bul texnikalıq analiz, payda kepilligi emes. Riskti ózińiz basqarıń.",
+    },
+    "uz": {
+        "choose": "📊 Trading bozorini tanlang:",
+        "timeframe": "⏱ Tahlil uchun vaqt oralig‘ini tanlang:",
+        "wait": "⏳ Shamlar va indikatorlar tahlil qilinmoqda...",
+        "long": "🟢 LONG — yuqoriga harakat belgilari",
+        "short": "🔴 SHORT — pastga harakat belgilari",
+        "hold": "🟡 SIGNAL YO‘Q — hozir kutish ma’qul",
+        "error": "⚠️ Bozordan ma’lumot olib bo‘lmadi. Keyinroq qayta urinib ko‘ring.",
+        "disclaimer": "Bu texnik tahlil, foyda kafolati emas. Xavfni o‘zingiz boshqaring.",
+    },
+    "ru": {
+        "choose": "📊 Выберите рынок:",
+        "timeframe": "⏱ Выберите таймфрейм для анализа:",
+        "wait": "⏳ Анализирую свечи и индикаторы...",
+        "long": "🟢 LONG — признаки движения вверх",
+        "short": "🔴 SHORT — признаки движения вниз",
+        "hold": "🟡 НЕТ СИГНАЛА — лучше подождать",
+        "error": "⚠️ Не удалось получить рыночные данные. Попробуйте позже.",
+        "disclaimer": "Это технический анализ, а не гарантия прибыли. Управляйте риском самостоятельно.",
+    },
+}
+
+def goal_text(user_id: int, key: str) -> str:
+    language = user_languages.get(str(user_id), "kaa")
+    return GOAL_TEXT.get(language, GOAL_TEXT["kaa"])[key]
+
+
+def goal_symbols_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=symbol, callback_data=f"goal_symbol:{symbol}")
+         for symbol in GOAL_SYMBOLS[:2]],
+        [InlineKeyboardButton(text=symbol, callback_data=f"goal_symbol:{symbol}")
+         for symbol in GOAL_SYMBOLS[2:4]],
+        [InlineKeyboardButton(text=GOAL_SYMBOLS[4], callback_data=f"goal_symbol:{GOAL_SYMBOLS[4]}")],
+    ])
+
+
+def goal_timeframe_keyboard(symbol: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=interval, callback_data=f"goal_tf:{symbol}:{interval}")
+         for interval in GOAL_INTERVALS[:3]],
+        [InlineKeyboardButton(text=interval, callback_data=f"goal_tf:{symbol}:{interval}")
+         for interval in GOAL_INTERVALS[3:]],
+    ])
+
+
+def _goal_price(value):
+    if value is None:
+        return "—"
+    return f"{value:,.6f}".rstrip("0").rstrip(".")
+
+
+@dp.message(Command("goal"))
+async def goal_command_handler(message: Message):
+    await message.answer(goal_text(message.from_user.id, "choose"), reply_markup=goal_symbols_keyboard())
+
+
+@dp.callback_query(F.data.startswith("goal_symbol:"))
+async def goal_symbol_handler(callback: CallbackQuery):
+    symbol = callback.data.split(":", 1)[1].upper()
+    if symbol not in GOAL_SYMBOLS:
+        await callback.answer()
+        return
+    await callback.message.edit_text(
+        f"{symbol}\n\n{goal_text(callback.from_user.id, 'timeframe')}",
+        reply_markup=goal_timeframe_keyboard(symbol),
+    )
+    await callback.answer()
+
+
+@dp.callback_query(F.data.startswith("goal_tf:"))
+async def goal_timeframe_handler(callback: CallbackQuery):
+    try:
+        _, symbol, interval = callback.data.split(":", 2)
+    except ValueError:
+        await callback.answer()
+        return
+    if symbol not in GOAL_SYMBOLS or interval not in GOAL_INTERVALS:
+        await callback.answer()
+        return
+    await callback.answer()
+    status = callback.message
+    try:
+        await status.edit_text(goal_text(callback.from_user.id, "wait"))
+        result = await asyncio.to_thread(analyze_candles, symbol, interval)
+        direction = result["direction"]
+        heading_key = "long" if direction == "LONG" else "short" if direction == "SHORT" else "hold"
+        rsi_text = f"{result['rsi']:.1f}" if result["rsi"] is not None else "—"
+        reasons = "\n".join(f"• {reason}" for reason in result["reasons"]) or "• Mixed indicators"
+        lines = [
+            f"📊 <b>AI CANDLE ANALYST</b>",
+            f"<b>{symbol}</b> · {interval}",
+            goal_text(callback.from_user.id, heading_key),
+            f"💰 Narx: <code>{_goal_price(result['price'])}</code>",
+            f"📈 RSI(14): <b>{rsi_text}</b>",
+            f"🕯 Sham: <b>{result['pattern']}</b>",
+            f"📊 EMA 9/21/50: <code>{_goal_price(result['ema9'])} / {_goal_price(result['ema21'])} / {_goal_price(result['ema50'])}</code>",
+            f"〽️ MACD: <code>{_goal_price(result['macd'])}</code> · Signal: <code>{_goal_price(result['macd_signal'])}</code>",
+            f"📍 Support: <code>{_goal_price(result['support'])}</code>",
+            f"📍 Resistance: <code>{_goal_price(result['resistance'])}</code>",
+            f"📦 Volume: <b>{result['volume_ratio']:.2f}x</b> average",
+            f"🧭 Analysis score: <b>{result['confidence']}/100</b> (not win probability)",
+        ]
+        if direction != "WAIT":
+            lines.extend([
+                f"🎯 Entry: <code>{_goal_price(result['entry'])}</code>",
+                f"🛑 Stop Loss: <code>{_goal_price(result['stop'])}</code>",
+                f"✅ TP1: <code>{_goal_price(result['target1'])}</code>",
+                f"✅ TP2: <code>{_goal_price(result['target2'])}</code>",
+            ])
+        lines.extend(["", "<b>Sabablar / Reasons:</b>", reasons, "", goal_text(callback.from_user.id, "disclaimer")])
+        await status.edit_text("\n".join(lines), parse_mode="HTML", reply_markup=goal_symbols_keyboard())
+    except Exception:
+        error = traceback.format_exc()
+        logger.exception("Trading /goal analysis failed.")
+        try:
+            await status.edit_text(goal_text(callback.from_user.id, "error"), reply_markup=goal_symbols_keyboard())
+        except Exception:
+            pass
+        await report_error_to_archive("Trading /goal", status, error, callback.from_user.id)
 
 
 @dp.message(CommandStart())
@@ -1976,7 +2114,7 @@ async def main():
 
         # Show /admin only in the administrator's Telegram command menu.
         await bot.set_my_commands(
-            [BotCommand(command="start", description="Botty baslaw"), BotCommand(command="language", description="Til / Язык")],
+            [BotCommand(command="start", description="Botty baslaw"), BotCommand(command="language", description="Til / Язык"), BotCommand(command="goal", description="Trading candle analysis")],
             scope=BotCommandScopeDefault(),
         )
         if ADMIN_ID:
@@ -1984,6 +2122,7 @@ async def main():
                 [
                     BotCommand(command="start", description="Botty baslaw"),
                     BotCommand(command="language", description="Til / Язык"),
+                    BotCommand(command="goal", description="Trading candle analysis"),
                     BotCommand(command="admin", description="Admin panel"),
                 ],
                 scope=BotCommandScopeChat(chat_id=ADMIN_ID),
