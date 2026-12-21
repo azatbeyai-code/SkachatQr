@@ -818,6 +818,48 @@ GOAL_TEXT = {
     },
 }
 
+GOAL_LABELS = {
+    "kaa": {
+        "analyst": "📊 KÓP WAQIT ARALIǴI BOYINSHA BAZAR TAHLILI",
+        "price": "💰 Házirgi narx", "confirm": "🧭 Tastıyıqlaw",
+        "higher_tf": "joqarı timeframe", "adx": "📐 ADX(14)",
+        "source": "🌐 Maǵlıwmat deregi", "rsi": "📈 RSI(14)",
+        "pattern": "🕯 Sham úlgisi", "ema": "📊 EMA 9/21/50",
+        "macd": "〽️ MACD", "support": "📍 Qollap-quwatlaw",
+        "resistance": "📍 Qarshılıq", "volume": "📦 Sawda kólemi",
+        "tick_volume": "Tick volume", "reasons": "Tahlil sebepleri",
+        "mixed": "Indikatorlar aralas",
+    },
+    "uz": {
+        "analyst": "📊 KO‘P VAQT ORALIQLI BOZOR TAHLILI",
+        "price": "💰 Joriy narx", "confirm": "🧭 Tasdiq",
+        "higher_tf": "yuqori timeframe", "adx": "📐 ADX(14)",
+        "source": "🌐 Ma’lumot manbasi", "rsi": "📈 RSI(14)",
+        "pattern": "🕯 Sham tahlili", "ema": "📊 EMA 9/21/50",
+        "macd": "〽️ MACD", "support": "📍 Qo‘llab-quvvatlash",
+        "resistance": "📍 Qarshilik", "volume": "📦 Bozor hajmi",
+        "tick_volume": "Tick volume", "reasons": "Tahlil sabablari",
+        "mixed": "Indikatorlar aralash",
+    },
+    "ru": {
+        "analyst": "📊 МУЛЬТИТАЙМФРЕЙМНЫЙ АНАЛИЗ РЫНКА",
+        "price": "💰 Текущая цена", "confirm": "🧭 Подтверждение",
+        "higher_tf": "старший таймфрейм", "adx": "📐 ADX(14)",
+        "source": "🌐 Источник данных", "rsi": "📈 RSI(14)",
+        "pattern": "🕯 Анализ свечи", "ema": "📊 EMA 9/21/50",
+        "macd": "〽️ MACD", "support": "📍 Поддержка",
+        "resistance": "📍 Сопротивление", "volume": "📦 Объём рынка",
+        "tick_volume": "Тиковый объём", "reasons": "Причины анализа",
+        "mixed": "Смешанные индикаторы",
+    },
+}
+
+
+def goal_label(user_id: int, key: str) -> str:
+    language = user_languages.get(str(user_id), "kaa")
+    return GOAL_LABELS.get(language, GOAL_LABELS["kaa"])[key]
+
+
 def goal_text(user_id: int, key: str) -> str:
     language = user_languages.get(str(user_id), "kaa")
     return GOAL_TEXT.get(language, GOAL_TEXT["kaa"])[key]
@@ -884,23 +926,23 @@ async def goal_timeframe_handler(callback: CallbackQuery):
         direction = result["direction"]
         heading_key = "long" if direction == "LONG" else "short" if direction == "SHORT" else "hold"
         rsi_text = f"{result['rsi']:.1f}" if result["rsi"] is not None else "—"
-        reasons = "\n".join(f"• {reason}" for reason in result["reasons"]) or "• Mixed indicators"
+        reasons = "\n".join(f"• {reason}" for reason in result["reasons"]) or f"• {goal_label(callback.from_user.id, 'mixed')}"
         lines = [
-            f"📊 <b>MULTI-TIMEFRAME MARKET ANALYST</b>",
+            f"<b>{goal_label(callback.from_user.id, 'analyst')}</b>",
             f"<b>{GOAL_SYMBOL_LABELS[symbol]}</b> · {symbol} · {interval}",
             goal_text(callback.from_user.id, heading_key),
-            f"💰 Joriy narx: <code>{_goal_price(result['price'])}</code>",
+            f"{goal_label(callback.from_user.id, 'price')}: <code>{_goal_price(result['price'])}</code>",
             f"{goal_text(callback.from_user.id, 'forecast')}: <b>{str(result['confidence']) + '%' if direction != 'WAIT' else '—'}</b>",
-            f"🧭 Tasdiq: <b>{result['confirmation_count']}/{result['confirmation_total']}</b> yuqori timeframe",
-            f"📐 ADX(14): <b>{result['adx']:.1f}</b>" if result['adx'] is not None else "📐 ADX(14): —",
-            f"🌐 Manba: <b>{result['data_source']}</b>",
-            f"📈 RSI(14): <b>{rsi_text}</b>",
-            f"🕯 Sham tahlili: <b>{result['pattern']}</b>",
-            f"📊 EMA 9/21/50: <code>{_goal_price(result['ema9'])} / {_goal_price(result['ema21'])} / {_goal_price(result['ema50'])}</code>",
-            f"〽️ MACD: <code>{_goal_price(result['macd'])}</code> · Signal: <code>{_goal_price(result['macd_signal'])}</code>",
-            f"📍 Qo‘llab-quvvatlash: <code>{_goal_price(result['support'])}</code>",
-            f"📍 Qarshilik: <code>{_goal_price(result['resistance'])}</code>",
-            f"📦 {'Tick volume' if result['volume_kind'] == 'tick volume' else 'Bozor hajmi'}: <b>{result['volume_ratio']:.2f}x</b> o‘rtacha",
+            f"{goal_label(callback.from_user.id, 'confirm')}: <b>{result['confirmation_count']}/{result['confirmation_total']}</b> {goal_label(callback.from_user.id, 'higher_tf')}",
+            f"{goal_label(callback.from_user.id, 'adx')}: <b>{result['adx']:.1f}</b>" if result['adx'] is not None else f"{goal_label(callback.from_user.id, 'adx')}: —",
+            f"{goal_label(callback.from_user.id, 'source')}: <b>{result['data_source']}</b>",
+            f"{goal_label(callback.from_user.id, 'rsi')}: <b>{rsi_text}</b>",
+            f"{goal_label(callback.from_user.id, 'pattern')}: <b>{result['pattern']}</b>",
+            f"{goal_label(callback.from_user.id, 'ema')}: <code>{_goal_price(result['ema9'])} / {_goal_price(result['ema21'])} / {_goal_price(result['ema50'])}</code>",
+            f"{goal_label(callback.from_user.id, 'macd')}: <code>{_goal_price(result['macd'])}</code> · Signal: <code>{_goal_price(result['macd_signal'])}</code>",
+            f"{goal_label(callback.from_user.id, 'support')}: <code>{_goal_price(result['support'])}</code>",
+            f"{goal_label(callback.from_user.id, 'resistance')}: <code>{_goal_price(result['resistance'])}</code>",
+            f"{goal_label(callback.from_user.id, 'tick_volume') if result['volume_kind'] == 'tick volume' else goal_label(callback.from_user.id, 'volume')}: <b>{result['volume_ratio']:.2f}x</b> o‘rtacha",
         ]
         if direction != "WAIT":
             lines.extend([
@@ -911,7 +953,7 @@ async def goal_timeframe_handler(callback: CallbackQuery):
             ])
         else:
             lines.append(goal_text(callback.from_user.id, "wait_entry"))
-        lines.extend(["", "<b>Tahlil sabablari / Анализ:</b>", reasons, "", goal_text(callback.from_user.id, "disclaimer")])
+        lines.extend(["", f"<b>{goal_label(callback.from_user.id, 'reasons')}:</b>", reasons, "", goal_text(callback.from_user.id, "disclaimer")])
         await status.edit_text("\n".join(lines), parse_mode="HTML", reply_markup=goal_symbols_keyboard())
     except Exception:
         error = traceback.format_exc()
