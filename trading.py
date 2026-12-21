@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 
 
 BINANCE_KLINES_URL = "https://api.binance.com/api/v3/klines"
-ALLOWED_SYMBOLS = {"BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "PAXGUSDT"}
+ALLOWED_SYMBOLS = {"BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "XAUUSD"}
 ALLOWED_INTERVALS = {"5m", "15m", "30m", "1h", "4h"}
 
 
@@ -64,21 +64,36 @@ def analyze_candles(symbol, interval):
     interval = str(interval)
     if symbol not in ALLOWED_SYMBOLS or interval not in ALLOWED_INTERVALS:
         raise ValueError("Unsupported market or timeframe.")
-    request = Request(
-        f"{BINANCE_KLINES_URL}?symbol={symbol}&interval={interval}&limit=120",
-        headers={"User-Agent": "SkachatQr-Trading-Analyst/1.0"},
-    )
-    with urlopen(request, timeout=15) as response:
-        rows = json.loads(response.read().decode("utf-8"))
-    if not isinstance(rows, list) or len(rows) < 60:
-        raise RuntimeError("Binance returned insufficient candle data.")
+    if symbol == "XAUUSD":
+        # XAUUSD spot candles come from a public MT5/forex feed, not Binance.
+        market_url = f"https://biquote.io/api/{symbol}/ohlc?interval={interval}&limit=180"
+        request = Request(market_url, headers={"User-Agent": "SkachatQr-Trading-Analyst/1.0"})
+        with urlopen(request, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        bars = payload.get("bars", []) if isinstance(payload, dict) else []
+        candles = [
+            (float(bar["open"]), float(bar["high"]), float(bar["low"]),
+             float(bar["close"]), float(bar.get("tickVolume") or bar.get("volume") or 0))
+            for bar in bars if not bar.get("isOpen", False)
+        ]
+        if len(candles) < 60:
+            raise RuntimeError("XAUUSD feed returned insufficient closed candles.")
+    else:
+        request = Request(
+            f"{BINANCE_KLINES_URL}?symbol={symbol}&interval={interval}&limit=120",
+            headers={"User-Agent": "SkachatQr-Trading-Analyst/1.0"},
+        )
+        with urlopen(request, timeout=15) as response:
+            rows = json.loads(response.read().decode("utf-8"))
+        if not isinstance(rows, list) or len(rows) < 60:
+            raise RuntimeError("Binance returned insufficient candle data.")
 
-    # Ignore the still-forming candle; analyze closed candles only.
-    rows = rows[:-1]
-    candles = [
-        (float(row[1]), float(row[2]), float(row[3]), float(row[4]), float(row[5]))
-        for row in rows
-    ]
+        # Ignore the still-forming candle; analyze closed candles only.
+        rows = rows[:-1]
+        candles = [
+            (float(row[1]), float(row[2]), float(row[3]), float(row[4]), float(row[5]))
+            for row in rows
+        ]
     closes = [c[3] for c in candles]
     volumes = [c[4] for c in candles]
     ema9 = _ema(closes, 9)
@@ -158,7 +173,7 @@ def analyze_candles(symbol, interval):
         "target1_pct": (((target1 - entry) / entry) * 100) if target1 is not None and entry else None,
         "target2_pct": (((target2 - entry) / entry) * 100) if target2 is not None and entry else None,
         "ema9": ema9[-1], "ema21": ema21[-1], "ema50": ema50[-1],
-        "macd": macd_now, "macd_signal": macd_signal, "volume_ratio": volume_ratio,
+        "macd": macd_now, "macd_signal": macd_signal, "volume_ratio": volume_ratio, "volume_kind": "tick volume" if symbol == "XAUUSD" else "exchange volume", "data_source": "biquote MT5 feed" if symbol == "XAUUSD" else "Binance Spot",
         "support": support, "resistance": resistance, "atr": atr,
         "entry": entry, "stop": stop, "target1": target1, "target2": target2,
         "reasons": reasons,
