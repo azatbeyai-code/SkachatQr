@@ -74,7 +74,7 @@ def analyze_candles(symbol, interval):
         candles = [
             (float(bar["open"]), float(bar["high"]), float(bar["low"]),
              float(bar["close"]), float(bar.get("tickVolume") or bar.get("volume") or 0))
-            for bar in bars if not bar.get("isOpen", False)
+            for bar in reversed(bars) if not bar.get("isOpen", False)
         ]
         if len(candles) < 60:
             raise RuntimeError("XAUUSD feed returned insufficient closed candles.")
