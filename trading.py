@@ -173,7 +173,7 @@ def analyze_candles(symbol, interval):
         "target1_pct": (((target1 - entry) / entry) * 100) if target1 is not None and entry else None,
         "target2_pct": (((target2 - entry) / entry) * 100) if target2 is not None and entry else None,
         "ema9": ema9[-1], "ema21": ema21[-1], "ema50": ema50[-1],
-        "macd": macd_now, "macd_signal": macd_signal, "volume_ratio": volume_ratio, "volume_kind": "tick volume" if symbol == "XAUUSD" else "exchange volume", "data_source": "biquote MT5 feed" if symbol == "XAUUSD" else "Binance Spot",
+        "macd": macd_now, "macd_signal": macd_signal, "volume_ratio": volume_ratio, "volume_kind": "tick volume" if symbol == "XAUUSD" else "exchange volume", "data_source": "BiQuote XAUUSD broker CFD feed" if symbol == "XAUUSD" else "Binance Spot",
         "support": support, "resistance": resistance, "atr": atr,
         "entry": entry, "stop": stop, "target1": target1, "target2": target2,
         "reasons": reasons,
@@ -182,7 +182,7 @@ def analyze_candles(symbol, interval):
 
 # Conservative multi-timeframe signal engine. The original public API remains unchanged.
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 
 def _fetch_closed_candles(symbol, interval):
@@ -193,11 +193,32 @@ def _fetch_closed_candles(symbol, interval):
         with urlopen(request, timeout=18) as response:
             payload = json.loads(response.read().decode("utf-8"))
         bars = payload.get("bars", []) if isinstance(payload, dict) else []
+        # BiQuote returns bars newest-first and includes openTime in UTC.
+        closed_bars = [
+            bar for bar in bars
+            if isinstance(bar, dict) and not bar.get("isOpen", False)
+        ]
+        if not closed_bars:
+            raise RuntimeError("XAUUSD feed returned no closed candles.")
+        frame_seconds = {
+            "5m": 300, "15m": 900, "30m": 1800,
+            "1h": 3600, "4h": 14400, "1d": 86400,
+        }[interval]
+        latest_open = datetime.fromisoformat(
+            str(closed_bars[0]["openTime"]).replace("Z", "+00:00")
+        )
+        if latest_open.tzinfo is None:
+            latest_open = latest_open.replace(tzinfo=timezone.utc)
+        latest_close = latest_open.astimezone(timezone.utc) + timedelta(seconds=frame_seconds)
+        age_seconds = (datetime.now(timezone.utc) - latest_close).total_seconds()
+        if age_seconds < -60 or age_seconds > max(frame_seconds * 2, 900):
+            raise RuntimeError(
+                f"XAUUSD {interval}: latest closed candle is stale or has an invalid timestamp."
+            )
         candles = [
             (float(b["open"]), float(b["high"]), float(b["low"]),
              float(b["close"]), float(b.get("tickVolume") or b.get("volume") or 0))
-            for b in reversed(bars)
-            if isinstance(b, dict) and not b.get("isOpen", False)
+            for b in reversed(closed_bars)
         ]
     else:
         url = f"{BINANCE_KLINES_URL}?symbol={symbol}&interval={interval}&limit=220"
@@ -235,10 +256,10 @@ def _adx_value(candles, period=14):
     plus_s, minus_s = sum(plus_dm[:period]), sum(minus_dm[:period])
     dx_values = []
     for i in range(period, len(trs)):
-        if i > period:
-            tr_s = tr_s - tr_s / period + trs[i]
-            plus_s = plus_s - plus_s / period + plus_dm[i]
-            minus_s = minus_s - minus_s / period + minus_dm[i]
+        # Wilder smoothing must include the first observation after the seed window.
+        tr_s = tr_s - tr_s / period + trs[i]
+        plus_s = plus_s - plus_s / period + plus_dm[i]
+        minus_s = minus_s - minus_s / period + minus_dm[i]
         if tr_s <= 0:
             dx_values.append(0.0)
         else:
