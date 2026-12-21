@@ -10,17 +10,32 @@ WORKDIR /src/telegram-bot-api/build
 RUN cmake -DCMAKE_BUILD_TYPE=Release .. \
     && cmake --build . --target install -j2
 
+# Build the cookies-free YouTube PO Token script with its required Node.js 22 runtime.
+FROM node:22-bookworm-slim AS pot-provider-build
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git ca-certificates python3 make g++ pkg-config \
+    libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+RUN git clone --depth 1 --branch 2.0.2 \
+    https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git
+WORKDIR /src/bgutil-ytdlp-pot-provider/server
+RUN npm ci && npx tsc
+
 # Python bot runtime.
 FROM python:3.13-slim-bookworm
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bash ca-certificates curl libssl3 zlib1g \
+    libcairo2 libpango-1.0-0 libjpeg62-turbo libgif7 librsvg2-2 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=bot-api-build /usr/local/bin/telegram-bot-api /usr/local/bin/telegram-bot-api
+COPY --from=pot-provider-build /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
+COPY --from=pot-provider-build /src/bgutil-ytdlp-pot-provider /app/bgutil-ytdlp-pot-provider
 RUN chmod +x /app/start.sh
 CMD ["/app/start.sh"]
