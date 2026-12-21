@@ -155,8 +155,8 @@ def analyze_candles(symbol, interval):
     return {
         "symbol": symbol, "interval": interval, "price": price, "direction": direction,
         "confidence": confidence, "pattern": pattern, "rsi": rsi,
-        "target1_pct": ((abs(target1 - entry) / entry) * 100) if target1 is not None and entry else None,
-        "target2_pct": ((abs(target2 - entry) / entry) * 100) if target2 is not None and entry else None,
+        "target1_pct": (((target1 - entry) / entry) * 100) if target1 is not None and entry else None,
+        "target2_pct": (((target2 - entry) / entry) * 100) if target2 is not None and entry else None,
         "ema9": ema9[-1], "ema21": ema21[-1], "ema50": ema50[-1],
         "macd": macd_now, "macd_signal": macd_signal, "volume_ratio": volume_ratio,
         "support": support, "resistance": resistance, "atr": atr,
