@@ -1170,15 +1170,29 @@ async def xauusd_signal_watcher() -> None:
                     state["active"] = active
                     state["last_direction"] = direction
                     heading = "🟢 BUY" if direction == "LONG" else "🔴 SELL"
+                    risk = abs(result["entry"] - result["stop"])
+                    rr1 = abs(result["target1"] - result["entry"]) / risk if risk else 0
+                    rr2 = abs(result["target2"] - result["entry"]) / risk if risk else 0
+                    rsi_value = result.get("rsi")
+                    rsi_text = f"{rsi_value:.1f}" if rsi_value is not None else "—"
+                    confirmation = f"{result.get('confirmation_count', 0)}/{result.get('confirmation_total', 0)}"
+                    strength = result.get("confidence", 0)
+                    strength_label = "KUCHLI" if strength >= 80 else "YAXSHI"
                     await _notify_signal("\n".join([
                         f"<b>🚨 XAUUSD · M5 — {heading}</b>",
-                        f"💰 Narx: <code>{_goal_price(result['price'])}</code>",
-                        f"🎯 Kirish zonasi: <code>{_goal_price(result['entry_low'])} – {_goal_price(result['entry_high'])}</code>",
+                        f"🧠 Setup sifati: <b>{strength_label}</b> · tasdiq kuchi {strength}/100",
+                        f"🧭 Yuqori timeframe tasdig‘i: <b>{confirmation}</b>",
+                        f"💰 Hozirgi narx: <code>{_goal_price(result['price'])}</code>",
+                        f"🎯 <b>KIRISH ZONASI</b>: <code>{_goal_price(result['entry_low'])} – {_goal_price(result['entry_high'])}</code>",
                         f"🛑 Stop-loss: <code>{_goal_price(result['stop'])}</code>",
-                        f"✅ TP1: <code>{_goal_price(result['target1'])}</code>",
-                        f"🏁 TP2: <code>{_goal_price(result['target2'])}</code>",
+                        f"✅ TP1: <code>{_goal_price(result['target1'])}</code> · R:R 1:{rr1:.1f}",
+                        f"🏁 TP2: <code>{_goal_price(result['target2'])}</code> · R:R 1:{rr2:.1f}",
                         "",
-                        "⏳ Zona va natijani avtomatik kuzataman.",
+                        f"📊 RSI: <b>{rsi_text}</b> · ADX: <b>{result['adx']:.1f}</b>",
+                        f"🕯 Pattern: <b>{html.escape(str(result.get('pattern', '—')))}</b>",
+                        "",
+                        "⏳ Narx zonaga yetganda alohida xabar beraman. Zona 60 daqiqada ishlamasa, signal bekor qilinadi.",
+                        "ℹ️ Tasdiq kuchi yutuq ehtimoli emas; bu avtomatik tahlil ko‘rsatkichi.",
                     ]))
             elif direction == "WAIT" and not state.get("active"):
                 state["last_direction"] = "WAIT"
