@@ -1138,7 +1138,7 @@ async def xauusd_signal_watcher() -> None:
                 await _update_active_signal(state, result, candle)
                 active = state.get("active")
 
-            if active and direction in {"LONG", "SHORT"} and direction != active["direction"]
+            if active and direction in {"LONG", "SHORT"} and direction != active["direction"]:
                 elapsed = _signal_elapsed(active["created_at"])
                 active["status"] = "INVALIDATED"
                 active["finished_at"] = _signal_now()
@@ -1165,6 +1165,7 @@ async def xauusd_signal_watcher() -> None:
                         "target1": result["target1"],
                         "target2": result["target2"],
                         "tp1_reached": False,
+                        "last_processed_candle": list(candle),
                     }
                     state["active"] = active
                     state["last_direction"] = direction
