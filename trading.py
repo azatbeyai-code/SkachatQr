@@ -3,6 +3,8 @@
 Uses public Binance spot klines only; it never places orders.
 """
 import json
+import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 
@@ -185,13 +187,29 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 
+def _fetch_json_with_retry(request, timeout=18, attempts=2):
+    """Retry transient market-feed network failures without accepting stale data."""
+    retryable_http = {408, 425, 429, 500, 502, 503, 504}
+    for attempt in range(attempts):
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            if exc.code not in retryable_http or attempt + 1 >= attempts:
+                raise
+        except (TimeoutError, ConnectionError, OSError):
+            if attempt + 1 >= attempts:
+                raise
+        time.sleep(min(2 ** attempt, 3))
+    raise RuntimeError("Market data request failed after retries.")
+
+
 def _fetch_closed_candles(symbol, interval):
     """Return chronological, closed OHLCV candles; fail closed on malformed feeds."""
     if symbol == "XAUUSD":
         url = f"https://biquote.io/api/{symbol}/ohlc?interval={interval}&limit=220"
         request = Request(url, headers={"User-Agent": "SkachatQr-Trading-Analyst/2.0"})
-        with urlopen(request, timeout=18) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+        payload = _fetch_json_with_retry(request, timeout=18, attempts=2)
         bars = payload.get("bars", []) if isinstance(payload, dict) else []
         # BiQuote returns bars newest-first and includes openTime in UTC.
         closed_bars = [
