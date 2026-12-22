@@ -1032,6 +1032,10 @@ async def _update_active_signal(state: dict, result: dict, candle) -> None:
     now = _signal_now()
     elapsed = _signal_elapsed(active["created_at"])
 
+    if list(candle) == active.get("last_processed_candle"):
+        return
+    active["last_processed_candle"] = list(candle)
+
     if status == "WAIT_ENTRY":
         if _candle_touches_zone(candle, active["entry_low"], active["entry_high"]):
             active["status"] = "IN_TRADE"
@@ -1130,6 +1134,10 @@ async def xauusd_signal_watcher() -> None:
             direction = result.get("direction", "WAIT")
             active = state.get("active")
 
+            if active:
+                await _update_active_signal(state, result, candle)
+                active = state.get("active")
+
             if active and direction != active["direction"]:
                 elapsed = _signal_elapsed(active["created_at"])
                 active["status"] = "INVALIDATED"
@@ -1143,9 +1151,6 @@ async def xauusd_signal_watcher() -> None:
                 )
                 state["active"] = None
                 active = None
-
-            if active:
-                await _update_active_signal(state, result, candle)
 
             if direction in {"LONG", "SHORT"} and result.get("signal_quality") == "confirmed":
                 if direction != state.get("last_direction", "WAIT") and not state.get("active"):
@@ -1164,7 +1169,7 @@ async def xauusd_signal_watcher() -> None:
                     state["active"] = active
                     state["last_direction"] = direction
                     heading = "🟢 BUY" if direction == "LONG" else "🔴 SELL"
-                    await _notify_signal("\\n".join([
+                    await _notify_signal("\n".join([
                         f"<b>🚨 XAUUSD · M5 — {heading}</b>",
                         f"💰 Narx: <code>{_goal_price(result['price'])}</code>",
                         f"🎯 Kirish zonasi: <code>{_goal_price(result['entry_low'])} – {_goal_price(result['entry_high'])}</code>",
