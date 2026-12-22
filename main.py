@@ -51,6 +51,7 @@ except OSError:
 
 SETTINGS_PATH = DATA_DIR / "settings.json"
 LAST_VIDEOS_PATH = DATA_DIR / "last_videos.json"
+SIGNAL_STATE_PATH = DATA_DIR / "xauusd_signal_state.json"
 LANGUAGES_PATH = DATA_DIR / "languages.json"
 TEXTS = {
 "kaa":{"choose":"🌐 Tilıńizdi tańlań:","welcome":"Assalawma aleykum, {name}! 👋\n\n✨ Kerekli nárseni tabıw endi ańsat!\nInstagram hám TikToktaǵı qızıqlı videolardı, YouTube jazbaların yamasa Telegramdaǵı postlardıńızdıń siltemesin jiberiń — bot sizge kerekli nusqasın tayarlap beredi.\n\n🎵 Qosıqtı tanıw — videodaǵı áwenge qulaq salıp, qosıqtıń atın tabadı.\n🎥 Video xabar — tańlaǵan videonı Telegramnıń domalaq video xabarına aylandıradı.\n🎧 Dawıstı bólek alıw — videodaǵı dawıstı audio etip beredi.\n\nSiltemeni jiberiń, qalǵanın bot ózi retlestiredi. Xızmetlerdi video kelgennen keyin tańlay alasız.","cancel":"❌ Biykar etiw","video":"📥 Video sizge tayarlanıp atır","file":"📥 Fayl sizge tayarlanıp atır","platform_status":"⏳ Silteme tekserilip, video tayarlanıp atır...","audio_prompt":"🎵 Videodaǵı dawıstı bólek jibereyinbe?","audio_yes":"🎵 Awa, kerek","audio_no":"❌ Kerek emes","video_note_prompt":"🎥 Bul videonı Telegramnıń domalaq video xabarı etip jiberip bereyinbe?","video_note_yes":"🎥 Awa, kerek","video_note_no":"❌ Kerek emes","video_note_too_long":"Keshiriń, bul video biraz uzın eken. Telegramnıń domalaq video xabarı qısqa bolıwı kerek, sonlıqtan sizge onıń bas bólimin ǵana tayarlap jiberemen. 🙂","video_note_sent":"Video xabar jiberildi!","language_saved":"✅ Til saqlandı!"},
@@ -964,6 +965,63 @@ def _goal_price(value):
     if value is None:
         return "—"
     return f"{value:,.6f}".rstrip("0").rstrip(".")
+
+
+def load_xauusd_signal_state() -> str:
+    try:
+        data = json.loads(SIGNAL_STATE_PATH.read_text(encoding="utf-8"))
+        direction = data.get("direction", "WAIT") if isinstance(data, dict) else "WAIT"
+        return direction if direction in {"LONG", "SHORT", "WAIT"} else "WAIT"
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return "WAIT"
+
+
+def save_xauusd_signal_state(direction: str) -> None:
+    temporary_path = SIGNAL_STATE_PATH.with_suffix(".json.tmp")
+    temporary_path.write_text(
+        json.dumps({"direction": direction}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    temporary_path.replace(SIGNAL_STATE_PATH)
+
+
+async def xauusd_signal_watcher() -> None:
+    """Send one Telegram alert when a confirmed XAUUSD M5 direction appears."""
+    if not ADMIN_ID:
+        logger.warning("XAUUSD alerts are disabled because ADMIN_ID is not configured.")
+        return
+
+    last_direction = load_xauusd_signal_state()
+    while True:
+        try:
+            result = await asyncio.to_thread(analyze_candles, "XAUUSD", "5m")
+            direction = result.get("direction", "WAIT")
+            if direction not in {"LONG", "SHORT"} or result.get("signal_quality") != "confirmed":
+                if last_direction != "WAIT":
+                    save_xauusd_signal_state("WAIT")
+                    last_direction = "WAIT"
+            elif direction != last_direction:
+                action = "BUY" if direction == "LONG" else "SELL"
+                heading = "🟢 BUY" if direction == "LONG" else "🔴 SELL"
+                message = "\\n".join([
+                    f"<b>🚨 XAUUSD · M5 — {heading}</b>",
+                    f"💰 {goal_label(ADMIN_ID, 'price')}: <code>{_goal_price(result['price'])}</code>",
+                    f"🎯 {goal_text(ADMIN_ID, 'entry')}: <code>{_goal_price(result['entry_low'])} – {_goal_price(result['entry_high'])}</code>",
+                    f"🛑 {goal_text(ADMIN_ID, 'stop')}: <code>{_goal_price(result['stop'])}</code>",
+                    f"✅ {goal_text(ADMIN_ID, 'tp1')}: <code>{_goal_price(result['target1'])}</code>",
+                    f"🏁 {goal_text(ADMIN_ID, 'tp2')}: <code>{_goal_price(result['target2'])}</code>",
+                    "",
+                    f"{goal_text(ADMIN_ID, 'disclaimer')}",
+                ])
+                await bot.send_message(ADMIN_ID, message, parse_mode="HTML")
+                save_xauusd_signal_state(direction)
+                last_direction = direction
+                logger.info("Sent XAUUSD M5 %s alert to admin %s.", action, ADMIN_ID)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("XAUUSD M5 signal watcher failed; it will retry.")
+        await asyncio.sleep(60)
 
 
 @dp.message(Command("goal"))
@@ -2298,7 +2356,12 @@ async def main():
         member = await bot.get_chat_member(archive_chat_id, me.id)
         if member.status not in {"administrator", "creator"}:
             raise RuntimeError("Bot arxiv kanalda admin emes. Botqa admin huqıqın beriń.")
-        await dp.start_polling(bot)
+        signal_task = asyncio.create_task(xauusd_signal_watcher(), name="xauusd-m5-signal-watcher")
+        try:
+            await dp.start_polling(bot)
+        finally:
+            signal_task.cancel()
+            await asyncio.gather(signal_task, return_exceptions=True)
     finally:
         if user_client.is_connected:
             await user_client.stop()
