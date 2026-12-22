@@ -1191,6 +1191,33 @@ async def xauusd_signal_watcher() -> None:
         await asyncio.sleep(60)
 
 
+@dp.message(Command("signalstats"))
+async def signal_stats_handler(message: Message):
+    if not message.from_user or message.from_user.id != ADMIN_ID or not ADMIN_ID:
+        return
+    try:
+        history = json.loads(SIGNAL_HISTORY_PATH.read_text(encoding="utf-8"))
+        if not isinstance(history, list):
+            history = []
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        history = []
+    entered = [item for item in history if item.get("entered_at")]
+    tp1 = sum(1 for item in entered if item.get("tp1_reached"))
+    tp2 = sum(1 for item in entered if item.get("result") == "TP2")
+    stopped = sum(1 for item in entered if item.get("result") == "SL")
+    rate = round(tp1 * 100 / len(entered)) if entered else 0
+    recent = ["• {} — {}".format(item.get("direction", "?"), item.get("result", item.get("status", "?"))) for item in reversed(history[-5:])]
+    await message.answer("\\n".join([
+        "<b>📊 XAUUSD signal natijalari</b>",
+        "Kuzatilgan signallar: <b>{}</b>".format(len(history)),
+        "TP1 ga yetgan: <b>{}</b> | TP2: <b>{}</b>".format(tp1, tp2),
+        "SL: <b>{}</b>".format(stopped),
+        "TP1 bajarilish darajasi: <b>{}%</b>".format(rate),
+        "",
+        "<b>Oxirgi 5 signal:</b>",
+        *(recent or ["Hali natijalar yo‘q."]),
+    ]), parse_mode="HTML")
+
 @dp.message(Command("goal"))
 async def goal_command_handler(message: Message):
     await message.answer(goal_text(message.from_user.id, "choose"), reply_markup=goal_symbols_keyboard())
