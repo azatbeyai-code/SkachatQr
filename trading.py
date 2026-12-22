@@ -364,7 +364,7 @@ def _snapshot(candles):
     }
 
 
-def analyze_candles(symbol, interval):
+def analyze_candles(symbol, interval, include_candles=False):
     """Multi-timeframe, risk-filtered analysis. It never places orders."""
     symbol, interval = str(symbol).upper(), str(interval)
     if symbol not in ALLOWED_SYMBOLS or interval not in ALLOWED_INTERVALS:
@@ -447,7 +447,7 @@ def analyze_candles(symbol, interval):
     # Strength is an indicator-agreement score, never a win-probability estimate.
     agreement = sum(1 for b in higher_biases if b == primary_bias and b != "WAIT")
     strength = min(95, 55 + 10 * agreement + min(15, max(0, abs(primary["score"]) - 2) * 5)) if direction != "WAIT" else 0
-    return {
+    result = {
         "symbol": symbol, "interval": interval, "price": price, "direction": direction,
         "confidence": strength, "pattern": primary["pattern"], "rsi": primary["rsi"],
         "ema9": primary["ema9"], "ema21": primary["ema21"], "ema50": primary["ema50"],
@@ -464,3 +464,7 @@ def analyze_candles(symbol, interval):
         "confirmation_count": agreement, "confirmation_total": len(higher_biases),
         "signal_quality": "confirmed" if direction != "WAIT" else "no_trade",
     }
+    # Reuse the already-fetched M5 candles in the watcher; avoid a duplicate API call.
+    if include_candles:
+        result["_candles"] = candles_by_frame[0]
+    return result
