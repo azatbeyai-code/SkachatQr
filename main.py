@@ -1259,7 +1259,7 @@ async def debug_handler(message: Message) -> None:
             f"({result.get('signal_quality', 'unknown')})"
         )
     except Exception as exc:
-        lines.append(f"XAUUSD feed (5m/15m/1h): XATO ({type(exc).__name__}: {str(exc)[:180]})")
+        lines.append(f"XAUUSD feed (5m/15m/1h): XATO ({type(exc).__name__}: {html.escape(str(exc)[:180])})")
 
     await message.answer("\n".join(lines), parse_mode="HTML")
 
