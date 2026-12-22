@@ -10,6 +10,7 @@ import tempfile
 import traceback
 import glob
 import html
+from datetime import datetime, timezone
 
 import yt_dlp
 from pathlib import Path
@@ -31,7 +32,7 @@ from dotenv import load_dotenv
 from pyrogram import Client, raw, utils
 from pyrogram.errors import MessageEmpty, MessageIdInvalid, PeerIdInvalid
 from shazamio import Shazam
-from trading import analyze_candles, ALLOWED_SYMBOLS
+from trading import analyze_candles, ALLOWED_SYMBOLS, _fetch_closed_candles
 
 load_dotenv()
 
@@ -52,6 +53,7 @@ except OSError:
 SETTINGS_PATH = DATA_DIR / "settings.json"
 LAST_VIDEOS_PATH = DATA_DIR / "last_videos.json"
 SIGNAL_STATE_PATH = DATA_DIR / "xauusd_signal_state.json"
+SIGNAL_HISTORY_PATH = DATA_DIR / "xauusd_signal_history.json"
 LANGUAGES_PATH = DATA_DIR / "languages.json"
 TEXTS = {
 "kaa":{"choose":"🌐 Tilıńizdi tańlań:","welcome":"Assalawma aleykum, {name}! 👋\n\n✨ Kerekli nárseni tabıw endi ańsat!\nInstagram hám TikToktaǵı qızıqlı videolardı, YouTube jazbaların yamasa Telegramdaǵı postlardıńızdıń siltemesin jiberiń — bot sizge kerekli nusqasın tayarlap beredi.\n\n🎵 Qosıqtı tanıw — videodaǵı áwenge qulaq salıp, qosıqtıń atın tabadı.\n🎥 Video xabar — tańlaǵan videonı Telegramnıń domalaq video xabarına aylandıradı.\n🎧 Dawıstı bólek alıw — videodaǵı dawıstı audio etip beredi.\n\nSiltemeni jiberiń, qalǵanın bot ózi retlestiredi. Xızmetlerdi video kelgennen keyin tańlay alasız.","cancel":"❌ Biykar etiw","video":"📥 Video sizge tayarlanıp atır","file":"📥 Fayl sizge tayarlanıp atır","platform_status":"⏳ Silteme tekserilip, video tayarlanıp atır...","audio_prompt":"🎵 Videodaǵı dawıstı bólek jibereyinbe?","audio_yes":"🎵 Awa, kerek","audio_no":"❌ Kerek emes","video_note_prompt":"🎥 Bul videonı Telegramnıń domalaq video xabarı etip jiberip bereyinbe?","video_note_yes":"🎥 Awa, kerek","video_note_no":"❌ Kerek emes","video_note_too_long":"Keshiriń, bul video biraz uzın eken. Telegramnıń domalaq video xabarı qısqa bolıwı kerek, sonlıqtan sizge onıń bas bólimin ǵana tayarlap jiberemen. 🙂","video_note_sent":"Video xabar jiberildi!","language_saved":"✅ Til saqlandı!"},
@@ -967,60 +969,219 @@ def _goal_price(value):
     return f"{value:,.6f}".rstrip("0").rstrip(".")
 
 
-def load_xauusd_signal_state() -> str:
+def _signal_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _signal_elapsed(started_at: str) -> str:
+    try:
+        seconds = max(0, int((datetime.now(timezone.utc) - datetime.fromisoformat(started_at)).total_seconds()))
+    except (TypeError, ValueError):
+        seconds = 0
+    minutes, seconds = divmod(seconds, 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours} soat {minutes} daqiqa" if hours else f"{minutes} daqiqa"
+
+
+def _load_signal_state() -> dict:
     try:
         data = json.loads(SIGNAL_STATE_PATH.read_text(encoding="utf-8"))
-        direction = data.get("direction", "WAIT") if isinstance(data, dict) else "WAIT"
-        return direction if direction in {"LONG", "SHORT", "WAIT"} else "WAIT"
+        if isinstance(data, dict) and "active" in data:
+            return data
+        if isinstance(data, dict):
+            return {"last_direction": data.get("direction", "WAIT"), "active": None}
     except (FileNotFoundError, json.JSONDecodeError, OSError):
-        return "WAIT"
+        pass
+    return {"last_direction": "WAIT", "active": None}
 
 
-def save_xauusd_signal_state(direction: str) -> None:
+def _save_signal_state(state: dict) -> None:
     temporary_path = SIGNAL_STATE_PATH.with_suffix(".json.tmp")
-    temporary_path.write_text(
-        json.dumps({"direction": direction}, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    temporary_path.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
     temporary_path.replace(SIGNAL_STATE_PATH)
 
 
+def _save_signal_history(item: dict) -> None:
+    try:
+        history = json.loads(SIGNAL_HISTORY_PATH.read_text(encoding="utf-8"))
+        if not isinstance(history, list):
+            history = []
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        history = []
+    history.append(item)
+    temporary_path = SIGNAL_HISTORY_PATH.with_suffix(".json.tmp")
+    temporary_path.write_text(json.dumps(history[-100:], ensure_ascii=False), encoding="utf-8")
+    temporary_path.replace(SIGNAL_HISTORY_PATH)
+
+
+def _candle_touches_zone(candle, low: float, high: float) -> bool:
+    return candle[1] >= low and candle[2] <= high
+
+
+async def _notify_signal(text: str) -> None:
+    await bot.send_message(ADMIN_ID, text, parse_mode="HTML")
+
+
+async def _update_active_signal(state: dict, result: dict, candle) -> None:
+    active = state.get("active")
+    if not active:
+        return
+
+    direction = active["direction"]
+    status = active["status"]
+    now = _signal_now()
+    elapsed = _signal_elapsed(active["created_at"])
+
+    if status == "WAIT_ENTRY":
+        if _candle_touches_zone(candle, active["entry_low"], active["entry_high"]):
+            active["status"] = "IN_TRADE"
+            active["entered_at"] = now
+            active["entry_candle"] = list(candle)
+            await _notify_signal(
+                f"🎯 <b>XAUUSD — ZONA ISHLADI!</b>\n"
+                f"{'🟢 BUY' if direction == 'LONG' else '🔴 SELL'} zonaga narx kirdi.\n"
+                f"⏱ Signal kutish vaqti: <b>{elapsed}</b>\n"
+                f"📍 Zona: <code>{_goal_price(active['entry_low'])} – {_goal_price(active['entry_high'])}</code>\n"
+                f"Endi TP va SL natijasi kuzatilmoqda."
+            )
+        elif (datetime.now(timezone.utc) - datetime.fromisoformat(active["created_at"])).total_seconds() >= 3600:
+            active["status"] = "EXPIRED"
+            active["finished_at"] = now
+            active["result"] = "Zona 60 daqiqada ishlamadi"
+            _save_signal_history(active)
+            await _notify_signal(
+                f"⌛ <b>XAUUSD zona muddati tugadi</b>\n"
+                f"{'BUY' if direction == 'LONG' else 'SELL'} zonaga narx kirmadi.\n"
+                f"Faol kutish vaqti: <b>{elapsed}</b>. Signal bekor qilindi."
+            )
+            state["active"] = None
+        return
+
+    if status != "IN_TRADE":
+        return
+
+    # Do not judge the same candle that first touched the entry zone.
+    if list(candle) == active.get("entry_candle"):
+        return
+
+    high, low = candle[1], candle[2]
+    if direction == "LONG":
+        stop_hit = low <= active["stop"]
+        tp1_hit = high >= active["target1"]
+        tp2_hit = high >= active["target2"]
+    else:
+        stop_hit = high >= active["stop"]
+        tp1_hit = low <= active["target1"]
+        tp2_hit = low <= active["target2"]
+
+    # If a single 5m candle spans both SL and TP, record the conservative SL outcome.
+    if stop_hit:
+        active["status"] = "STOP"
+        active["finished_at"] = now
+        active["result"] = "SL"
+        active["duration"] = _signal_elapsed(active["entered_at"])
+        _save_signal_history(active)
+        await _notify_signal(
+            f"🛑 <b>XAUUSD — STOP-LOSS</b>\n"
+            f"Signal zonaga kirgandan keyin <b>{active['duration']}</b> davom etdi.\n"
+            f"Prognoz: TP1/TP2 ga yetmadi. Risk chegarasi ishga tushdi."
+        )
+        state["active"] = None
+        return
+
+    if tp1_hit and not active.get("tp1_reached"):
+        active["tp1_reached"] = True
+        active["tp1_at"] = now
+        active["tp1_duration"] = _signal_elapsed(active["entered_at"])
+        await _notify_signal(
+            f"✅ <b>XAUUSD — TP1 BAJARILDI!</b>\n"
+            f"⏱ Kirishdan TP1 gacha: <b>{active['tp1_duration']}</b>\n"
+            f"TP2 va yakuniy natijani kuzatishda davom etaman."
+        )
+
+    if tp2_hit:
+        active["status"] = "TP2"
+        active["finished_at"] = now
+        active["result"] = "TP2"
+        active["duration"] = _signal_elapsed(active["entered_at"])
+        _save_signal_history(active)
+        await _notify_signal(
+            f"🏆 <b>XAUUSD — TP2 BAJARILDI!</b>\n"
+            f"⏱ Kirishdan maqsadgacha: <b>{active['duration']}</b>\n"
+            f"🎯 Prognoz to‘liq bajarildi."
+        )
+        state["active"] = None
+    elif tp1_hit:
+        _save_signal_state(state)
+
+
 async def xauusd_signal_watcher() -> None:
-    """Send one Telegram alert when a confirmed XAUUSD M5 direction appears."""
+    """Monitor XAUUSD M5 signals, entry-zone duration, TP and SL outcomes."""
     if not ADMIN_ID:
         logger.warning("XAUUSD alerts are disabled because ADMIN_ID is not configured.")
         return
 
-    last_direction = load_xauusd_signal_state()
+    state = _load_signal_state()
     while True:
         try:
             result = await asyncio.to_thread(analyze_candles, "XAUUSD", "5m")
+            candles = await asyncio.to_thread(_fetch_closed_candles, "XAUUSD", "5m")
+            candle = candles[-1]
             direction = result.get("direction", "WAIT")
-            if direction not in {"LONG", "SHORT"} or result.get("signal_quality") != "confirmed":
-                if last_direction != "WAIT":
-                    save_xauusd_signal_state("WAIT")
-                    last_direction = "WAIT"
-            elif direction != last_direction:
-                action = "BUY" if direction == "LONG" else "SELL"
-                heading = "🟢 BUY" if direction == "LONG" else "🔴 SELL"
-                message = "\n".join([
-                    f"<b>🚨 XAUUSD · M5 — {heading}</b>",
-                    f"💰 {goal_label(ADMIN_ID, 'price')}: <code>{_goal_price(result['price'])}</code>",
-                    f"🎯 {goal_text(ADMIN_ID, 'entry')}: <code>{_goal_price(result['entry_low'])} – {_goal_price(result['entry_high'])}</code>",
-                    f"🛑 {goal_text(ADMIN_ID, 'stop')}: <code>{_goal_price(result['stop'])}</code>",
-                    f"✅ {goal_text(ADMIN_ID, 'tp1')}: <code>{_goal_price(result['target1'])}</code>",
-                    f"🏁 {goal_text(ADMIN_ID, 'tp2')}: <code>{_goal_price(result['target2'])}</code>",
-                    "",
-                    f"{goal_text(ADMIN_ID, 'disclaimer')}",
-                ])
-                await bot.send_message(ADMIN_ID, message, parse_mode="HTML")
-                save_xauusd_signal_state(direction)
-                last_direction = direction
-                logger.info("Sent XAUUSD M5 %s alert to admin %s.", action, ADMIN_ID)
+            active = state.get("active")
+
+            if active and direction != active["direction"]:
+                elapsed = _signal_elapsed(active["created_at"])
+                active["status"] = "INVALIDATED"
+                active["finished_at"] = _signal_now()
+                active["result"] = "Signal tasdig‘i yo‘qoldi"
+                _save_signal_history(active)
+                await _notify_signal(
+                    f"⚠️ <b>XAUUSD signal bekor qilindi</b>\n"
+                    f"{'BUY' if active['direction'] == 'LONG' else 'SELL'} zonasi yopildi.\n"
+                    f"Signal kuzatuvda bo‘lgan vaqt: <b>{elapsed}</b>."
+                )
+                state["active"] = None
+                active = None
+
+            if active:
+                await _update_active_signal(state, result, candle)
+
+            if direction in {"LONG", "SHORT"} and result.get("signal_quality") == "confirmed":
+                if direction != state.get("last_direction", "WAIT") and not state.get("active"):
+                    active = {
+                        "direction": direction,
+                        "created_at": _signal_now(),
+                        "status": "WAIT_ENTRY",
+                        "price": result["price"],
+                        "entry_low": result["entry_low"],
+                        "entry_high": result["entry_high"],
+                        "stop": result["stop"],
+                        "target1": result["target1"],
+                        "target2": result["target2"],
+                        "tp1_reached": False,
+                    }
+                    state["active"] = active
+                    state["last_direction"] = direction
+                    heading = "🟢 BUY" if direction == "LONG" else "🔴 SELL"
+                    await _notify_signal("\\n".join([
+                        f"<b>🚨 XAUUSD · M5 — {heading}</b>",
+                        f"💰 Narx: <code>{_goal_price(result['price'])}</code>",
+                        f"🎯 Kirish zonasi: <code>{_goal_price(result['entry_low'])} – {_goal_price(result['entry_high'])}</code>",
+                        f"🛑 Stop-loss: <code>{_goal_price(result['stop'])}</code>",
+                        f"✅ TP1: <code>{_goal_price(result['target1'])}</code>",
+                        f"🏁 TP2: <code>{_goal_price(result['target2'])}</code>",
+                        "",
+                        "⏳ Zona va natijani avtomatik kuzataman.",
+                    ]))
+            elif direction == "WAIT":
+                state["last_direction"] = "WAIT"
+
+            _save_signal_state(state)
         except asyncio.CancelledError:
             raise
         except Exception:
-            logger.exception("XAUUSD M5 signal watcher failed; it will retry.")
+            logger.exception("XAUUSD M5 signal/outcome watcher failed; it will retry.")
         await asyncio.sleep(60)
 
 
