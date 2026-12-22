@@ -1128,8 +1128,10 @@ async def xauusd_signal_watcher() -> None:
     state = _load_signal_state()
     while True:
         try:
-            result = await asyncio.to_thread(analyze_candles, "XAUUSD", "5m")
-            candles = await asyncio.to_thread(_fetch_closed_candles, "XAUUSD", "5m")
+            result = await asyncio.to_thread(
+                analyze_candles, "XAUUSD", "5m", include_candles=True
+            )
+            candles = result.pop("_candles")
             candle = candles[-1]
             direction = result.get("direction", "WAIT")
             active = state.get("active")
