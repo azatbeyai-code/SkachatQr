@@ -1138,7 +1138,7 @@ async def xauusd_signal_watcher() -> None:
                 await _update_active_signal(state, result, candle)
                 active = state.get("active")
 
-            if active and direction != active["direction"]:
+            if active and direction in {"LONG", "SHORT"} and direction != active["direction"]
                 elapsed = _signal_elapsed(active["created_at"])
                 active["status"] = "INVALIDATED"
                 active["finished_at"] = _signal_now()
@@ -1179,7 +1179,7 @@ async def xauusd_signal_watcher() -> None:
                         "",
                         "⏳ Zona va natijani avtomatik kuzataman.",
                     ]))
-            elif direction == "WAIT":
+            elif direction == "WAIT" and not state.get("active"):
                 state["last_direction"] = "WAIT"
 
             _save_signal_state(state)
