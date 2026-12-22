@@ -1003,7 +1003,7 @@ async def xauusd_signal_watcher() -> None:
             elif direction != last_direction:
                 action = "BUY" if direction == "LONG" else "SELL"
                 heading = "🟢 BUY" if direction == "LONG" else "🔴 SELL"
-                message = "\\n".join([
+                message = "\n".join([
                     f"<b>🚨 XAUUSD · M5 — {heading}</b>",
                     f"💰 {goal_label(ADMIN_ID, 'price')}: <code>{_goal_price(result['price'])}</code>",
                     f"🎯 {goal_text(ADMIN_ID, 'entry')}: <code>{_goal_price(result['entry_low'])} – {_goal_price(result['entry_high'])}</code>",
