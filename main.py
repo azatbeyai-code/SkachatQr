@@ -1207,7 +1207,7 @@ async def signal_stats_handler(message: Message):
     stopped = sum(1 for item in entered if item.get("result") == "SL")
     rate = round(tp1 * 100 / len(entered)) if entered else 0
     recent = ["• {} — {}".format(item.get("direction", "?"), item.get("result", item.get("status", "?"))) for item in reversed(history[-5:])]
-    await message.answer("\\n".join([
+    await message.answer("\n".join([
         "<b>📊 XAUUSD signal natijalari</b>",
         "Kuzatilgan signallar: <b>{}</b>".format(len(history)),
         "TP1 ga yetgan: <b>{}</b> | TP2: <b>{}</b>".format(tp1, tp2),
@@ -2540,6 +2540,7 @@ async def main():
                     BotCommand(command="start", description="Botty baslaw"),
                     BotCommand(command="language", description="Til / Язык"),
                     BotCommand(command="goal", description="Trading candle analysis"),
+                    BotCommand(command="signalstats", description="XAUUSD signal results"),
                     BotCommand(command="admin", description="Admin panel"),
                 ],
                 scope=BotCommandScopeChat(chat_id=ADMIN_ID),
