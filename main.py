@@ -1205,6 +1205,65 @@ async def xauusd_signal_watcher() -> None:
         await asyncio.sleep(60)
 
 
+@dp.message(Command("debug"))
+async def debug_handler(message: Message) -> None:
+    if not message.from_user or not ADMIN_ID or message.from_user.id != ADMIN_ID:
+        await message.answer("Bu buyruq faqat admin uchun.")
+        return
+
+    lines = ["🔎 <b>SkachatQr diagnostikasi</b>"]
+    lines.append(f"BOT_TOKEN: {'OK' if BOT_TOKEN else 'YO‘Q'}")
+    lines.append(f"API_ID: {'OK' if API_ID else 'YO‘Q'}")
+    lines.append(f"API_HASH: {'OK' if API_HASH else 'YO‘Q'}")
+    lines.append(f"SESSION_STRING: {'OK' if SESSION_STRING else 'YO‘Q'}")
+
+    try:
+        me = await bot.get_me()
+        lines.append("Telegram Bot API: OK")
+        if ADMIN_ID == me.id:
+            lines.append("ADMIN_ID: XATO — botning ID raqami admin sifatida kiritilgan")
+        else:
+            lines.append("ADMIN_ID: OK")
+    except Exception as exc:
+        me = None
+        lines.append(f"Telegram Bot API: XATO ({type(exc).__name__})")
+
+    lines.append(f"Pyrogram user client: {'OK' if user_client and user_client.is_connected else 'UZILGAN'}")
+    if archive_chat_id and me:
+        try:
+            member = await bot.get_chat_member(archive_chat_id, me.id)
+            archive_ok = member.status in {"administrator", "creator"}
+            lines.append(f"Arxiv kanal: {'OK — admin' if archive_ok else 'XATO — bot admin emas'}")
+        except Exception as exc:
+            lines.append(f"Arxiv kanal: XATO ({type(exc).__name__})")
+    else:
+        lines.append("Arxiv kanal: HALI ANIQLANMAGAN")
+
+    lines.append(f"Ma'lumotlar papkasi: {'YOZISH MUMKIN' if os.access(DATA_DIR, os.W_OK) else 'YOZISH MUMKIN EMAS'}")
+    watcher = next(
+        (task for task in asyncio.all_tasks() if task.get_name() == "xauusd-m5-signal-watcher"),
+        None,
+    )
+    lines.append(
+        "XAUUSD kuzatuvchisi: "
+        + ("ISHLAYAPTI" if watcher and not watcher.done() else "ISHLAMAYAPTI")
+    )
+
+    try:
+        result = await asyncio.wait_for(
+            asyncio.to_thread(analyze_candles, "XAUUSD", "5m"),
+            timeout=42,
+        )
+        lines.append(
+            f"XAUUSD feed (5m/15m/1h): OK — {result.get('direction', 'WAIT')} "
+            f"({result.get('signal_quality', 'unknown')})"
+        )
+    except Exception as exc:
+        lines.append(f"XAUUSD feed (5m/15m/1h): XATO ({type(exc).__name__}: {str(exc)[:180]})")
+
+    await message.answer("\n".join(lines), parse_mode="HTML")
+
+
 @dp.message(Command("signalstats"))
 async def signal_stats_handler(message: Message):
     if not message.from_user or message.from_user.id != ADMIN_ID or not ADMIN_ID:
@@ -2555,6 +2614,7 @@ async def main():
                     BotCommand(command="language", description="Til / Язык"),
                     BotCommand(command="goal", description="Trading candle analysis"),
                     BotCommand(command="signalstats", description="XAUUSD signal results"),
+                    BotCommand(command="debug", description="Bot diagnostikasi"),
                     BotCommand(command="admin", description="Admin panel"),
                 ],
                 scope=BotCommandScopeChat(chat_id=ADMIN_ID),
