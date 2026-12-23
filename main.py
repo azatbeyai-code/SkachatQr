@@ -707,22 +707,22 @@ async def add_video_watermark(source: Path, output: Path, status: Message, durat
 
 
 async def make_iphone_compatible_video(source: Path, output: Path) -> Path:
-    """Keep the original codecs and container; only remux common iPhone containers.
+    """Create a broadly iPhone-compatible MP4 while preserving frame size and aspect ratio.
 
-    No video/audio re-encoding, resizing, cropping or quality loss is performed.
-    Formats outside MP4/MOV/M4V are passed through unchanged.
+    Always encode video as H.264/yuv420p and audio as AAC. Remuxing alone is
+    insufficient when the source uses an unsupported codec inside an MP4/MOV.
     """
-    source_suffix = source.suffix.lower()
-    if source_suffix not in {".mp4", ".mov", ".m4v"}:
-        return source
-
-    target = output.with_suffix(source_suffix)
+    target = output.with_suffix(".mp4")
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     cmd = [
         ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
         "-i", str(source),
-        "-map", "0:v:0", "-map", "0:a?",
-        "-map_metadata", "0", "-c", "copy", "-movflags", "+faststart",
+        "-map", "0:v:0", "-map", "0:a:0?",
+        "-map_metadata", "0",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+        "-pix_fmt", "yuv420p", "-tag:v", "avc1",
+        "-c:a", "aac", "-b:a", "192k",
+        "-movflags", "+faststart",
         str(target),
     ]
     result = await asyncio.create_subprocess_exec(
@@ -730,11 +730,11 @@ async def make_iphone_compatible_video(source: Path, output: Path) -> Path:
     )
     _, error = await result.communicate()
     if result.returncode != 0 or not target.is_file() or target.stat().st_size == 0:
-        logger.warning(
-            "Could not remux %s without re-encoding; preserving original file. FFmpeg: %s",
-            source.name, error.decode("utf-8", errors="replace")[-1000:],
+        target.unlink(missing_ok=True)
+        raise RuntimeError(
+            "iPhone-compatible H.264/AAC conversion failed: "
+            + error.decode("utf-8", errors="replace")[-2000:]
         )
-        return source
     return target
 
 LINK_RE = re.compile(
