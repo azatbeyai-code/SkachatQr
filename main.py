@@ -1908,8 +1908,9 @@ async def handle_platform_link(message: Message, url: str):
                 })
                 options["extractor_args"] = {
                     "youtube": {
-                        "player_client": ["mweb"],
-                        "fetch_pot": ["always"],
+                        # Keep the proven fallback clients: mweb uses PO tokens,
+                        # while tv/web_safari can expose alternate playable formats.
+                        "player_client": ["mweb", "tv", "web_safari"],
                     },
                     "youtubepot-bgutilscript": {
                         "server_home": [str(Path(__file__).parent / "bgutil-ytdlp-pot-provider" / "server")]
