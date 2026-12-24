@@ -35,7 +35,7 @@ COPY --from=pot-provider-build /usr/local/bin/node /usr/local/bin/node
 # Install Agent Reach as an isolated CLI tool; /search remains optional if upstream install is unavailable.
 ENV PATH="/root/.local/bin:${PATH}"
 RUN if bash -o pipefail -c 'curl -LsSf https://astral.sh/uv/install.sh | sh'; then \
-    uv tool install https://github.com/Panniantong/Agent-Reach/releases/latest/download/agent-reach.zip \
+    uv tool install --python python3.13 https://github.com/Panniantong/Agent-Reach/releases/latest/download/agent-reach.zip \
       || echo "WARNING: Agent Reach install failed; SkachatQr will start with /search unavailable."; \
     else echo "WARNING: uv install failed; SkachatQr will start with /search unavailable."; fi
 
