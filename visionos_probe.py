@@ -42,6 +42,7 @@ def main():
                 print(f"EXTRACT=OK formats={len(formats)} video={len(video)} audio={len(audio)} title={info.get('title','')[:70]!r}")
                 if formats and not download_ok:
                     with tempfile.TemporaryDirectory(prefix="visionos-test-") as td:
+                        dopt = {"quiet": True, "no_warnings": True, "noplaylist": True, "outtmpl": str(Path(td) / "%(id)s.%(ext)s"), "format": "worst", "socket_timeout": 30, "retries": 1, "fragment_retries": 1}
                         if client:
                             dopt["extractor_args"] = {"youtube": {"player_client": [client]}}
                         try:
