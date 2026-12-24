@@ -9,6 +9,7 @@ on:
       - "youtube_wpc_probe.py"
       - "youtube_newisty_probe.py"
       - "youtube_client_matrix.py"
+      - "youtube_skip_webpage_probe.py"
       - ".github/workflows/youtube-probe.yml"
   pull_request:
     branches: [main]
@@ -104,6 +105,13 @@ jobs:
           set -o pipefail
           python youtube_client_matrix.py 2>&1 | tee youtube-client-matrix.log
 
+      - name: Test player API without initial webpage request
+        id: skip_webpage
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python youtube_skip_webpage_probe.py 2>&1 | tee youtube-skip-webpage-probe.log
+
       - name: Save test logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -115,5 +123,6 @@ jobs:
             youtube-wpc-probe.log
             youtube-newisty-probe.log
             youtube-client-matrix.log
+            youtube-skip-webpage-probe.log
           if-no-files-found: warn
           retention-days: 7
