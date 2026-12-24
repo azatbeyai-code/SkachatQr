@@ -1563,10 +1563,15 @@ async def set_watermark_setting(enabled: bool, callback: CallbackQuery) -> None:
 
     watermark_enabled = enabled
     if callback.message:
-        await callback.message.edit_text(
-            admin_status_text(callback.from_user.id),
-            reply_markup=admin_keyboard(callback.from_user.id),
-        )
+        try:
+            await callback.message.edit_text(
+                admin_status_text(callback.from_user.id),
+                reply_markup=admin_keyboard(callback.from_user.id),
+            )
+        except TelegramBadRequest as exc:
+            # Telegram rejects edits when text and markup are already identical.
+            if "message is not modified" not in str(exc).lower():
+                raise
     await callback.answer(
         tr(callback.from_user.id, "logo_enabled" if enabled else "logo_disabled")
     )
