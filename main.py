@@ -33,6 +33,7 @@ from pyrogram import Client, raw, utils
 from pyrogram.errors import MessageEmpty, MessageIdInvalid, PeerIdInvalid
 from shazamio import Shazam
 from trading import analyze_candles, ALLOWED_SYMBOLS, _fetch_closed_candles
+from agent_reach_search import search_agent_reach
 
 load_dotenv()
 
@@ -60,6 +61,28 @@ TEXTS = {
 "uz":{"choose":"🌐 Tilni tanlang:","welcome":"Assalomu alaykum, {name}! 👋\n\n📥 VIDEO VA MEDIA YUKLASH\nInstagram — Reels va ochiq postlar.\nTikTok — videolar.\nYouTube — video va audio.\nTelegram — kanal va postlardan media.\nBoshqa saytlar — Super Download.\n\n🎵 Audio qidirish — videodagi qo‘shiqni topadi va 5 ta variant beradi.\n🎥 Video xabar — oxirgi videoni Telegram video xabariga aylantiradi (60 soniyagacha).\n🎧 Audio skachat — oxirgi videodan MP3 ajratadi.\n\nHavolani yuboring — platforma avtomatik aniqlanadi. Xizmatlar pastdagi menyuda.","cancel":"❌ Bekor qilish","video":"📥 Video yuklanmoqda","file":"📥 Fayl yuklanmoqda","platform_status":"⏳ Havola tekshirilmoqda, media yuklanmoqda...","audio_prompt":"🎵 Videodan audio kerakmi?","audio_yes":"🎵 Ha, kerak","audio_no":"❌ Kerak emas","video_note_prompt":"🎥 Bu videoni Telegram dumaloq xabariga aylantirib beraymi?","video_note_yes":"🎥 Ha, kerak","video_note_no":"❌ Kerak emas","video_note_too_long":"Kechirasiz, bu video dumaloq xabar uchun biroz uzun ekan. Uning bosh qismini tayyorlab beraman. 🙂","video_note_sent":"Video xabar yuborildi!","language_saved":"✅ Til saqlandi!"},
 "ru":{"choose":"🌐 Выберите язык:","welcome":"Здравствуйте, {name}! 👋\n\n📥 ЗАГРУЗКА ВИДЕО И МЕДИА\nInstagram — Reels и открытые публикации.\nTikTok — видео.\nYouTube — видео и аудио.\nTelegram — медиа из каналов и публикаций.\nДругие сайты — Super Download.\n\n🎵 Найти музыку — распознаёт песню в видео и предлагает 5 вариантов.\n🎥 Видеосообщение — превращает последнее видео в видеосообщение Telegram (до 60 секунд).\n🎧 Скачать аудио — извлекает MP3 из последнего видео.\n\nОтправьте ссылку — платформа определится автоматически. Функции доступны в меню ниже.","cancel":"❌ Отменить","video":"📥 Загружается видео","file":"📥 Загружается файл","platform_status":"⏳ Проверяю ссылку и загружаю медиа...","audio_prompt":"🎵 Извлечь аудио из видео?","audio_yes":"🎵 Да, нужно","audio_no":"❌ Не нужно","video_note_prompt":"🎥 Превратить это видео в круглое видеосообщение Telegram?","video_note_yes":"🎥 Да, нужно","video_note_no":"❌ Не нужно","video_note_too_long":"Извините, это видео немного длинное для круглого сообщения. Подготовлю только его начальную часть. 🙂","video_note_sent":"Видеосообщение отправлено!","language_saved":"✅ Язык сохранён!"}
 }
+TEXTS["kaa"].update({
+    "search_prompt": "🔎 Izlew ushın sóz yamasa soraw jiberiń: /search",
+    "search_working": "🔎 Internet, YouTube hám GitHub boyınsha izlep atırman...",
+    "search_empty": "Bul soraw boyınsha nátiyje tabılmadı.",
+    "search_unavailable": "Izlew xızmeti házir islemeydi. Keyinirek qayta urınıp kóriń.",
+    "search_title": "🔎 IZLEW NÁTIYJELERI",
+})
+TEXTS["uz"].update({
+    "search_prompt": "🔎 Qidirish uchun so‘z yoki savol yuboring: /search",
+    "search_working": "🔎 Internet, YouTube va GitHub bo‘yicha qidiryapman...",
+    "search_empty": "Bu so‘rov bo‘yicha natija topilmadi.",
+    "search_unavailable": "Qidiruv xizmati hozir ishlamayapti. Keyinroq qayta urinib ko‘ring.",
+    "search_title": "🔎 QIDIRUV NATIJALARI",
+})
+TEXTS["ru"].update({
+    "search_prompt": "🔎 Отправьте слово или вопрос для поиска: /search",
+    "search_working": "🔎 Ищу в интернете, YouTube и GitHub...",
+    "search_empty": "По этому запросу ничего не найдено.",
+    "search_unavailable": "Поиск сейчас недоступен. Попробуйте позже.",
+    "search_title": "🔎 РЕЗУЛЬТАТЫ ПОИСКА",
+})
+
 TEXTS["kaa"].update({
     "logo_on":"Logo basıw ASHIQ","logo_off":"Logo basıw JAWIQ","admin_title":"⚙️ Admin basqarıw bólimi",
     "on":"ASHIQ ✅","off":"JAWIQ ⛔","on_action":"Endi jiberilgen videolarǵa logotip basıladı.",
@@ -1391,6 +1414,57 @@ async def language_command_handler(message: Message):
     await message.answer(tr(user_id, "choose"), reply_markup=language_keyboard())
 
 
+@dp.message(Command("search"))
+async def search_command_handler(message: Message):
+    if not message.from_user:
+        return
+    user_id = message.from_user.id
+    parts = (message.text or "").split(maxsplit=1)
+    query = parts[1].strip() if len(parts) > 1 else ""
+    if not query:
+        await message.answer(tr(user_id, "search_prompt"))
+        return
+
+    status = await message.answer(tr(user_id, "search_working"))
+    try:
+        results, failed_sources = await asyncio.to_thread(search_agent_reach, query)
+        if not results:
+            key = "search_unavailable" if len(failed_sources) == 3 else "search_empty"
+            await status.edit_text(tr(user_id, key), disable_web_page_preview=True)
+            return
+
+        source_labels = {
+            "web": "🌐 Web",
+            "youtube": "▶️ YouTube",
+            "github": "🐙 GitHub",
+        }
+        lines = [f"<b>{tr(user_id, 'search_title')}</b>", ""]
+        for index, item in enumerate(results, start=1):
+            title = html.escape(str(item.get("title") or "Result"))
+            url = item.get("url")
+            if url and str(url).startswith(("https://", "http://")):
+                title = f'<a href="{html.escape(str(url), quote=True)}">{title}</a>'
+            source = source_labels.get(item.get("source"), "🌐")
+            lines.append(f"<b>{index}. {source}</b> · {title}")
+            description = str(item.get("text") or "").strip()
+            if description:
+                lines.append(html.escape(description[:220]))
+            lines.append("")
+        await status.edit_text(
+            "\n".join(lines).strip(),
+            parse_mode="HTML",
+            disable_web_page_preview=True,
+        )
+    except Exception:
+        error = traceback.format_exc()
+        logger.exception("Agent Reach /search failed.")
+        try:
+            await status.edit_text(tr(user_id, "search_unavailable"))
+        except Exception:
+            pass
+        await report_error_to_archive("Agent Reach /search", status, error, user_id)
+
+
 @dp.callback_query(F.data.startswith("language:"))
 async def language_callback_handler(callback: CallbackQuery):
     language = callback.data.split(":", 1)[1]
@@ -2606,7 +2680,7 @@ async def main():
 
         # Show /admin only in the administrator's Telegram command menu.
         await bot.set_my_commands(
-            [BotCommand(command="start", description="Botty baslaw"), BotCommand(command="language", description="Til / Язык"), BotCommand(command="goal", description="Trading candle analysis")],
+            [BotCommand(command="start", description="Botty baslaw"), BotCommand(command="language", description="Til / Язык"), BotCommand(command="goal", description="Trading candle analysis"), BotCommand(command="search", description="Internetten izlew")],
             scope=BotCommandScopeDefault(),
         )
         if ADMIN_ID:
@@ -2615,6 +2689,7 @@ async def main():
                     BotCommand(command="start", description="Botty baslaw"),
                     BotCommand(command="language", description="Til / Язык"),
                     BotCommand(command="goal", description="Trading candle analysis"),
+                    BotCommand(command="search", description="Internetten izlew"),
                     BotCommand(command="signalstats", description="XAUUSD signal results"),
                     BotCommand(command="debug", description="Bot diagnostikasi"),
                     BotCommand(command="admin", description="Admin panel"),
