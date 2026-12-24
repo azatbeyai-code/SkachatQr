@@ -1,0 +1,24 @@
+name: Cobalt YouTube.js probe
+on:
+  push:
+    branches:
+      - test/cobalt-youtubejs-probe-20261224
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Cobalt YouTube.js engine
+        run: |
+          npm init -y
+          npm pkg set type=module
+          npm install --no-audit --no-fund youtubei.js@17.0.1
+      - name: Probe YouTube via YouTube.js (Cobalt engine)
+        run: node youtubejs_probe.mjs
