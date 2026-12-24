@@ -204,6 +204,10 @@ def _fetch_json_with_retry(request, timeout=18, attempts=2):
     raise RuntimeError("Market data request failed after retries.")
 
 
+class StaleMarketDataError(RuntimeError):
+    """Expected condition: the market feed has no sufficiently fresh candle."""
+
+
 def _fetch_closed_candles(symbol, interval):
     """Return chronological, closed OHLCV candles; fail closed on malformed feeds."""
     if symbol == "XAUUSD":
@@ -211,32 +215,51 @@ def _fetch_closed_candles(symbol, interval):
         request = Request(url, headers={"User-Agent": "SkachatQr-Trading-Analyst/2.0"})
         payload = _fetch_json_with_retry(request, timeout=18, attempts=2)
         bars = payload.get("bars", []) if isinstance(payload, dict) else []
-        # BiQuote returns bars newest-first and includes openTime in UTC.
-        closed_bars = [
-            bar for bar in bars
-            if isinstance(bar, dict) and not bar.get("isOpen", False)
-        ]
-        if not closed_bars:
-            raise RuntimeError("XAUUSD feed returned no closed candles.")
+        # BiQuote normally returns newest-first bars. Sort by the actual UTC
+        # timestamp instead of relying on response order, and never treat a
+        # malformed timestamp as a usable candle.
+        timestamped_bars = []
+        for bar in bars:
+            if not isinstance(bar, dict) or bar.get("isOpen") is True:
+                continue
+            try:
+                raw_time = bar["openTime"]
+                if isinstance(raw_time, (int, float)):
+                    divisor = 1000 if abs(raw_time) >= 100_000_000_000 else 1
+                    open_time = datetime.fromtimestamp(raw_time / divisor, tz=timezone.utc)
+                else:
+                    open_time = datetime.fromisoformat(
+                        str(raw_time).strip().replace("Z", "+00:00")
+                    )
+                    if open_time.tzinfo is None:
+                        open_time = open_time.replace(tzinfo=timezone.utc)
+                    open_time = open_time.astimezone(timezone.utc)
+            except (KeyError, TypeError, ValueError, OverflowError, OSError) as exc:
+                raise StaleMarketDataError(
+                    f"XAUUSD {interval}: feed returned an invalid candle timestamp."
+                ) from exc
+            timestamped_bars.append((open_time, bar))
+
+        if not timestamped_bars:
+            raise StaleMarketDataError("XAUUSD feed returned no closed candles.")
+        timestamped_bars.sort(key=lambda item: item[0])
+        closed_bars = [bar for _, bar in timestamped_bars]
         frame_seconds = {
             "5m": 300, "15m": 900, "30m": 1800,
             "1h": 3600, "4h": 14400, "1d": 86400,
         }[interval]
-        latest_open = datetime.fromisoformat(
-            str(closed_bars[0]["openTime"]).replace("Z", "+00:00")
-        )
-        if latest_open.tzinfo is None:
-            latest_open = latest_open.replace(tzinfo=timezone.utc)
-        latest_close = latest_open.astimezone(timezone.utc) + timedelta(seconds=frame_seconds)
+        latest_open = timestamped_bars[-1][0]
+        latest_close = latest_open + timedelta(seconds=frame_seconds)
         age_seconds = (datetime.now(timezone.utc) - latest_close).total_seconds()
+        # Keep the freshness guard strict: old candles must never create signals.
         if age_seconds < -60 or age_seconds > max(frame_seconds * 2, 900):
-            raise RuntimeError(
-                f"XAUUSD {interval}: latest closed candle is stale or has an invalid timestamp."
+            raise StaleMarketDataError(
+                f"XAUUSD {interval}: latest closed candle is stale; signal generation paused."
             )
         candles = [
             (float(b["open"]), float(b["high"]), float(b["low"]),
              float(b["close"]), float(b.get("tickVolume") or b.get("volume") or 0))
-            for b in reversed(closed_bars)
+            for b in closed_bars
         ]
     else:
         url = f"{BINANCE_KLINES_URL}?symbol={symbol}&interval={interval}&limit=220"
