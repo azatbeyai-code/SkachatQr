@@ -1,0 +1,65 @@
+name: Cookies-free YouTube probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "youtube_probe.py"
+      - ".github/workflows/youtube-probe.yml"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "YouTube video URL to test"
+        required: false
+        default: "https://www.youtube.com/watch?v=JFRcXhduO2I"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Set up Node.js for PO Token provider
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install yt-dlp and PO Token plugin
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install yt-dlp bgutil-ytdlp-pot-provider
+
+      - name: Build PO Token provider server
+        run: |
+          git clone --depth 1 --branch 2.0.2 https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git
+          cd bgutil-ytdlp-pot-provider/server
+          npm ci
+          npx tsc
+
+      - name: Run isolated cookies-free tests
+        id: probe
+        continue-on-error: true
+        env:
+          YOUTUBE_TEST_URL: ${{ github.event.inputs.url || 'https://www.youtube.com/watch?v=JFRcXhduO2I' }}
+        run: |
+          set -o pipefail
+          python youtube_probe.py "$YOUTUBE_TEST_URL" 2>&1 | tee youtube-probe.log
+
+      - name: Save test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-probe-log
+          path: youtube-probe.log
+          if-no-files-found: warn
+          retention-days: 7
