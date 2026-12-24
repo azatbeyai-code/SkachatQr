@@ -222,6 +222,10 @@ TEXTS["ru"].update({
 })
 
 
+TEXTS["kaa"].update({"menu_ai":"🤖 AI járdemshi","ai_prompt":"🤖 AI járdemshi. Sorawıńızdı jiberiń. Shıǵıw ushın /ai_stop.","ai_disabled":"AI házir sazlanbaǵan. Keyinirek qayta urinip kóriń."})
+TEXTS["uz"].update({"menu_ai":"🤖 AI yordamchi","ai_prompt":"🤖 AI yordamchi. Savolingizni yuboring. Chiqish uchun /ai_stop.","ai_disabled":"AI hozir sozlanmagan. Keyinroq qayta urinib ko‘ring."})
+TEXTS["ru"].update({"menu_ai":"🤖 ИИ-помощник","ai_prompt":"🤖 ИИ-помощник. Отправьте вопрос. Для выхода используйте /ai_stop.","ai_disabled":"ИИ пока не настроен. Попробуйте позже."})
+AI_MENU_BUTTON_TEXTS = {TEXTS[lang]["menu_ai"] for lang in ("kaa", "uz", "ru")}
 def main_menu_keyboard(user_id: int | None = None) -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
@@ -231,6 +235,7 @@ def main_menu_keyboard(user_id: int | None = None) -> ReplyKeyboardMarkup:
                 KeyboardButton(text=tr(user_id, "menu_audio_download")),
             ],
             [KeyboardButton(text=tr(user_id, "menu_main"))],
+            [KeyboardButton(text=tr(user_id, "menu_ai"))],
         ],
         resize_keyboard=True,
         is_persistent=True,
@@ -241,7 +246,7 @@ def main_menu_keyboard(user_id: int | None = None) -> ReplyKeyboardMarkup:
 MENU_BUTTON_TEXTS = {
     TEXTS[language][key]
     for language in ("kaa", "uz", "ru")
-    for key in ("menu_song", "menu_video_note", "menu_audio_download", "menu_main")
+    for key in ("menu_song", "menu_video_note", "menu_audio_download", "menu_main", "menu_ai")
 }
 
 
@@ -2351,6 +2356,43 @@ async def main_menu_button_handler(message: Message):
         finally:
             active_menu_actions.pop(user_id, None)
 
+
+# AI assistant is opt-in and isolated from download/archive handlers.
+from ai_assistant import AIAssistant
+from ai_assistant.config import AIConfig
+_ai_config = AIConfig.from_env()
+_ai_assistant = AIAssistant(_ai_config) if _ai_config.ready else None
+_ai_active_users: set[int] = set()
+
+@dp.message(Command("ai_stop"))
+async def ai_stop_handler(message: Message):
+    _ai_active_users.discard(message.from_user.id)
+    await message.answer(tr(message.from_user.id, "menu_main"), reply_markup=main_menu_keyboard(message.from_user.id))
+
+@dp.message(lambda message: bool(message.text) and message.text.strip() in AI_MENU_BUTTON_TEXTS)
+async def ai_menu_handler(message: Message):
+    user_id = message.from_user.id
+    if not _ai_config.ready or _ai_assistant is None:
+        await message.answer(tr(user_id, "ai_disabled"), reply_markup=main_menu_keyboard(user_id))
+        return
+    _ai_active_users.add(user_id)
+    await message.answer(tr(user_id, "ai_prompt"), reply_markup=main_menu_keyboard(user_id))
+
+@dp.message(lambda message: bool(message.text) and message.from_user and message.from_user.id in _ai_active_users)
+async def ai_chat_handler(message: Message):
+    user_id = message.from_user.id
+    if message.text.startswith("/ai_stop"):
+        return
+    if not _ai_config.ready or _ai_assistant is None:
+        await message.answer(tr(user_id, "ai_disabled"))
+        return
+    status = await message.answer("⏳")
+    try:
+        answer = await _ai_assistant.reply(user_id, user_languages.get(str(user_id), "kaa"), message.text)
+        await status.edit_text(answer[:4000])
+    except Exception:
+        logger.exception("AI assistant request failed for user %s", user_id)
+        await status.edit_text(tr(user_id, "ai_disabled"))
 
 @dp.message(F.text)
 async def link_handler(message: Message):
