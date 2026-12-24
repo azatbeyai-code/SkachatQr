@@ -32,7 +32,7 @@ from dotenv import load_dotenv
 from pyrogram import Client, raw, utils
 from pyrogram.errors import MessageEmpty, MessageIdInvalid, PeerIdInvalid
 from shazamio import Shazam
-from trading import analyze_candles, ALLOWED_SYMBOLS, _fetch_closed_candles
+from trading import analyze_candles, ALLOWED_SYMBOLS, StaleMarketDataError, _fetch_closed_candles
 
 load_dotenv()
 
@@ -1126,6 +1126,7 @@ async def xauusd_signal_watcher() -> None:
         return
 
     state = _load_signal_state()
+    last_stale_warning = 0.0
     while True:
         try:
             result = await asyncio.to_thread(
@@ -1202,6 +1203,13 @@ async def xauusd_signal_watcher() -> None:
             _save_signal_state(state)
         except asyncio.CancelledError:
             raise
+        except StaleMarketDataError as exc:
+            # A quiet/closed market may not produce a new candle. Keep the
+            # watcher alive, but do not emit signals from stale prices.
+            now_mono = asyncio.get_running_loop().time()
+            if now_mono - last_stale_warning >= 900:
+                logger.warning("XAUUSD signal watcher paused: %s", exc)
+                last_stale_warning = now_mono
         except Exception:
             logger.exception("XAUUSD M5 signal/outcome watcher failed; it will retry.")
         await asyncio.sleep(60)
