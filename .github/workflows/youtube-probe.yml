@@ -7,6 +7,7 @@ on:
       - "youtube_probe.py"
       - "youtube_fallback_probe.py"
       - "youtube_wpc_probe.py"
+      - "youtube_newisty_probe.py"
       - ".github/workflows/youtube-probe.yml"
   pull_request:
     branches: [main]
@@ -14,6 +15,7 @@ on:
       - "youtube_probe.py"
       - "youtube_fallback_probe.py"
       - "youtube_wpc_probe.py"
+      - "youtube_newisty_probe.py"
       - ".github/workflows/youtube-probe.yml"
   workflow_dispatch:
     inputs:
@@ -28,7 +30,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 18
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -85,6 +87,15 @@ jobs:
           set -o pipefail
           python youtube_wpc_probe.py "$YOUTUBE_TEST_URL" 2>&1 | tee youtube-wpc-probe.log
 
+      - name: Test free remote downloader API
+        id: remote
+        continue-on-error: true
+        env:
+          YOUTUBE_TEST_URL: ${{ github.event.inputs.url || 'https://www.youtube.com/watch?v=JFRcXhduO2I' }}
+        run: |
+          set -o pipefail
+          python youtube_newisty_probe.py "$YOUTUBE_TEST_URL" 2>&1 | tee youtube-newisty-probe.log
+
       - name: Save test logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -94,5 +105,6 @@ jobs:
             youtube-probe.log
             youtube-fallback-probe.log
             youtube-wpc-probe.log
+            youtube-newisty-probe.log
           if-no-files-found: warn
           retention-days: 7
