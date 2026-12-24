@@ -1898,7 +1898,7 @@ async def handle_platform_link(message: Message, url: str):
             }
             # Apply the YouTube-specific transport and PO Token settings only to YouTube.
             # The recommended mweb client is paired with the cookies-free bgutil provider.
-            if re.search(r"(?:youtube\\.com|youtu\\.be)", url, re.IGNORECASE):
+            if re.search(r"(?:youtube\.com|youtu\.be)", url, re.IGNORECASE):
                 options.update({
                     "source_address": "0.0.0.0",  # Force IPv4; some hosts have unreliable IPv6 routes.
                     "retries": 3,
