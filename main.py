@@ -1896,14 +1896,25 @@ async def handle_platform_link(message: Message, url: str):
                 "socket_timeout": 25,
                 "progress_hooks": [progress_hook],
             }
-            # Cookies-free YouTube PO Token provider (bgutil script mode).
-            # The provider is prepared once at startup; yt-dlp invokes its Node script.
-            options["extractor_args"] = {
-                "youtube": {"player_client": ["mweb", "tv", "web_safari"]},
-                "youtubepot-bgutilscript": {
-                    "server_home": [str(Path(__file__).parent / "bgutil-ytdlp-pot-provider" / "server")]
-                },
-            }
+            # Apply the YouTube-specific transport and PO Token settings only to YouTube.
+            # The recommended mweb client is paired with the cookies-free bgutil provider.
+            if re.search(r"(?:youtube\.com|youtu\.be)", url, re.IGNORECASE):
+                options.update({
+                    "source_address": "0.0.0.0",  # Force IPv4; some hosts have unreliable IPv6 routes.
+                    "retries": 3,
+                    "fragment_retries": 5,
+                    "extractor_retries": 3,
+                    "socket_timeout": 35,
+                })
+                options["extractor_args"] = {
+                    "youtube": {
+                        "player_client": ["mweb"],
+                        "fetch_pot": ["always"],
+                    },
+                    "youtubepot-bgutilscript": {
+                        "server_home": [str(Path(__file__).parent / "bgutil-ytdlp-pot-provider" / "server")]
+                    },
+                }
             def download():
                 with yt_dlp.YoutubeDL(options) as ydl:
                     return ydl.extract_info(url, download=True)
