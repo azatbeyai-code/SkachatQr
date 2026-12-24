@@ -6,12 +6,14 @@ on:
     paths:
       - "youtube_probe.py"
       - "youtube_fallback_probe.py"
+      - "youtube_wpc_probe.py"
       - ".github/workflows/youtube-probe.yml"
   pull_request:
     branches: [main]
     paths:
       - "youtube_probe.py"
       - "youtube_fallback_probe.py"
+      - "youtube_wpc_probe.py"
       - ".github/workflows/youtube-probe.yml"
   workflow_dispatch:
     inputs:
@@ -26,7 +28,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -41,10 +43,15 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install yt-dlp and PO Token plugin
+      - name: Install Chrome for browser-based PO tokens
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+
+      - name: Install yt-dlp and PO Token plugins
         run: |
           python -m pip install --upgrade pip
-          python -m pip install yt-dlp bgutil-ytdlp-pot-provider
+          python -m pip install yt-dlp bgutil-ytdlp-pot-provider yt-dlp-getpot-wpc
 
       - name: Build PO Token provider server
         run: |
@@ -69,6 +76,15 @@ jobs:
           set -o pipefail
           python youtube_fallback_probe.py 2>&1 | tee youtube-fallback-probe.log
 
+      - name: Test browser-based WebPoClient provider
+        id: wpc
+        continue-on-error: true
+        env:
+          YOUTUBE_TEST_URL: ${{ github.event.inputs.url || 'https://www.youtube.com/watch?v=JFRcXhduO2I' }}
+        run: |
+          set -o pipefail
+          python youtube_wpc_probe.py "$YOUTUBE_TEST_URL" 2>&1 | tee youtube-wpc-probe.log
+
       - name: Save test logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -77,5 +93,6 @@ jobs:
           path: |
             youtube-probe.log
             youtube-fallback-probe.log
+            youtube-wpc-probe.log
           if-no-files-found: warn
           retention-days: 7
