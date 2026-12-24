@@ -1126,7 +1126,7 @@ async def xauusd_signal_watcher() -> None:
         return
 
     state = _load_signal_state()
-    last_stale_warning = 0.0
+    last_stale_warning = None
     while True:
         try:
             result = await asyncio.to_thread(
@@ -1207,7 +1207,7 @@ async def xauusd_signal_watcher() -> None:
             # A quiet/closed market may not produce a new candle. Keep the
             # watcher alive, but do not emit signals from stale prices.
             now_mono = asyncio.get_running_loop().time()
-            if now_mono - last_stale_warning >= 900:
+            if last_stale_warning is None or now_mono - last_stale_warning >= 900:
                 logger.warning("XAUUSD signal watcher paused: %s", exc)
                 last_stale_warning = now_mono
         except Exception:
