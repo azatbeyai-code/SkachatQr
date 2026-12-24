@@ -1,0 +1,35 @@
+name: Isolated VISIONOS cookies-free YouTube test
+on:
+  push:
+    branches: [test/visionos-cookies-free-probe-20261224]
+    paths:
+      - "visionos_probe.py"
+      - ".github/workflows/visionos-probe.yml"
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install latest yt-dlp
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --upgrade yt-dlp requests
+      - name: Run cookies-free extraction and real-download test
+        id: probe
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python visionos_probe.py 2>&1 | tee visionos-probe.log
+      - name: Save test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visionos-youtube-probe-log
+          path: visionos-probe.log
+          retention-days: 7
