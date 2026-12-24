@@ -8,6 +8,7 @@ on:
       - "youtube_fallback_probe.py"
       - "youtube_wpc_probe.py"
       - "youtube_newisty_probe.py"
+      - "youtube_client_matrix.py"
       - ".github/workflows/youtube-probe.yml"
   pull_request:
     branches: [main]
@@ -96,6 +97,13 @@ jobs:
           set -o pipefail
           python youtube_newisty_probe.py "$YOUTUBE_TEST_URL" 2>&1 | tee youtube-newisty-probe.log
 
+      - name: Test all official YouTube clients against two videos
+        id: matrix
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python youtube_client_matrix.py 2>&1 | tee youtube-client-matrix.log
+
       - name: Save test logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -106,5 +114,6 @@ jobs:
             youtube-fallback-probe.log
             youtube-wpc-probe.log
             youtube-newisty-probe.log
+            youtube-client-matrix.log
           if-no-files-found: warn
           retention-days: 7
