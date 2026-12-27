@@ -2384,149 +2384,169 @@ async def link_handler(message: Message):
             return
         return
 
+    # Only Telegram work is changed. Other platform/menu handlers stay intact.
     if not archive_chat_id:
-        logger.error("Telegram media request received but private archive channel is unavailable.")
+        logger.error("Telegram archive channel is unavailable.")
+        await message.answer(tr(user_id, "no_media"))
         return
 
     source_chat_id, source_message_id = parsed
     current_task = asyncio.current_task()
     active_downloads[user_id] = current_task
-    status = await message.answer(tr(user_id, "checking"), reply_markup=cancel_keyboard(user_id))
-    chat_action_task = asyncio.create_task(keep_chat_action(message.chat.id, ChatAction.TYPING))
+    status = None
+    chat_action_task = None
 
     try:
-        source_message = await user_client.get_messages(source_chat_id, source_message_id)
-        if not source_message or not source_message.media:
+        status = await message.answer(tr(user_id, "checking"), reply_markup=cancel_keyboard(user_id))
+        chat_action_task = asyncio.create_task(keep_chat_action(message.chat.id, ChatAction.UPLOAD_VIDEO))
+        source_chat = await user_client.get_chat(source_chat_id)
+
+        # Do not redistribute content that the channel or message protects.
+        if getattr(source_chat, "has_protected_content", False):
             await status.edit_text(tr(user_id, "no_media"), reply_markup=None)
             return
 
-        with tempfile.TemporaryDirectory(prefix="skachatqr_") as temp_dir:
-            # Telegram posts may contain MP4 as a document, not only as a Video object.
-            video_media = source_message.video
-            if not video_media and source_message.document:
-                mime = (source_message.document.mime_type or "").lower()
-                filename = (source_message.document.file_name or "").lower()
-                if mime.startswith("video/") or filename.endswith((".mp4", ".mov", ".m4v", ".webm", ".mkv")):
-                    video_media = source_message.document
-            is_video = bool(video_media)
-            # Telegram Bot API expects integer duration; Pyrogram may expose float seconds.
-            video_duration = int(round(getattr(video_media, "duration", 0) or 0)) if video_media else 0
-            video_width = int(getattr(video_media, "width", 0) or 0) if video_media else 0
-            video_height = int(getattr(video_media, "height", 0) or 0) if video_media else 0
-            progress_label = "video" if is_video else "file"
-            await update_progress(status, progress_label, 0, 100)
-            last_download_update = -2
+        # A personal session must not expose private posts to unrelated users.
+        # Only confirmable members may request a private post in their bot DM.
+        if not getattr(source_chat, "username", None):
+            if getattr(message.chat.type, "value", message.chat.type) != "private":
+                await status.edit_text(tr(user_id, "not_yours"), reply_markup=None)
+                return
+            try:
+                member = await user_client.get_chat_member(source_chat_id, user_id)
+                member_status = getattr(member.status, "value", member.status)
+                allowed = member_status in {"owner", "creator", "administrator", "member"}
+                if member_status == "restricted":
+                    allowed = bool(getattr(member, "is_member", False))
+            except Exception:
+                allowed = False
+            if not allowed:
+                await status.edit_text(tr(user_id, "not_yours"), reply_markup=None)
+                return
 
-            async def download_progress(current, total, *_):
-                nonlocal last_download_update
-                percent = int(current * 100 / total) if total else 0
-                if percent >= last_download_update + 2 or current >= total:
-                    last_download_update = percent
-                    overall = current * (45 if is_video else 85) / total if total else 0
-                    await update_progress(status, progress_label, overall, 100)
+        source_message = await user_client.get_messages(source_chat_id, source_message_id)
+        if not source_message or not source_message.media or getattr(source_message, "has_protected_content", False):
+            await status.edit_text(tr(user_id, "no_media"), reply_markup=None)
+            return
 
+        video_media = source_message.video
+        if not video_media and source_message.document:
+            mime = (source_message.document.mime_type or "").lower()
+            filename = (source_message.document.file_name or "").lower()
+            if mime.startswith("video/") or filename.endswith(
+                (".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".mpeg", ".mpg")
+            ):
+                video_media = source_message.document
+
+        video_duration = int(round(getattr(video_media, "duration", 0) or 0)) if video_media else 0
+        video_width = int(getattr(video_media, "width", 0) or 0) if video_media else 0
+        video_height = int(getattr(video_media, "height", 0) or 0) if video_media else 0
+        progress_label = "video" if video_media else "file"
+        last_percent = -1
+        last_edit = 0.0
+        loop = asyncio.get_running_loop()
+
+        async def telegram_progress(percent, *, force=False):
+            nonlocal last_percent, last_edit
+            percent = max(0, min(100, int(percent)))
+            now = loop.time()
+            if percent <= last_percent:
+                return
+            if not force and (percent - last_percent < 2 or now - last_edit < 2):
+                return
+            try:
+                await status.edit_text(
+                    f"{tr(user_id, progress_label)}\n{progress_bar(percent)} {percent}%",
+                    reply_markup=cancel_keyboard(user_id),
+                )
+                last_percent, last_edit = percent, now
+            except TelegramRetryAfter:
+                last_edit = now
+            except Exception:
+                logger.debug("Telegram progress edit skipped.", exc_info=True)
+
+        async def download_progress(current, total, *_):
+            if total:
+                await telegram_progress(80 * current / total)
+
+        async def archive_progress(current, total, *_):
+            if total:
+                await telegram_progress(85 + 12 * current / total)
+
+        await telegram_progress(0, force=True)
+        with tempfile.TemporaryDirectory(prefix="skachatqr_telegram_") as temp_dir:
             downloaded = await user_client.download_media(
                 source_message,
                 file_name=f"{temp_dir}/",
                 progress=download_progress,
             )
             if not downloaded or not Path(downloaded).is_file():
-                raise RuntimeError("Media faylı júklenbedi.")
-
+                raise RuntimeError("Telegram media download failed.")
             media_path = Path(downloaded)
-            last_archive_update = -2
+            if media_path.stat().st_size <= 0:
+                raise RuntimeError("Telegram media is empty.")
 
-            async def archive_progress(current, total, *_):
-                nonlocal last_archive_update
-                percent = int(current * 100 / total) if total else 0
-                if percent >= last_archive_update + 2 or current >= total:
-                    last_archive_update = percent
-                    overall = 85 + (current * 12 / total) if total else 85
-                    await update_progress(status, progress_label, overall, 100)
-
-            request_id = f"{message.chat.id}_{message.message_id}"
-            # The admin switch controls both the video logo and the bot promo caption.
-            user_caption = tr(user_id, "promo") if watermark_enabled else ""
-            if video_media:
-                if watermark_enabled:
-                    logger.info("Video watermark is ENABLED for request %s.", request_id)
-                    watermarked_path = Path(temp_dir) / "watermarked_video.mp4"
-                    upload_path = await add_video_watermark(
-                        media_path, watermarked_path, status, video_duration
-                    )
-                else:
-                    logger.info("Video watermark is DISABLED; sending original for request %s.", request_id)
-                    upload_path = media_path
-            else:
-                upload_path = media_path
-
-            if video_media:
-                upload_path = await make_iphone_compatible_video(
-                    upload_path, Path(temp_dir) / "iphone_compatible_video.mp4"
-                )
-
-            # Store videos as videos so the bot can copy them to users server-side.
-            # This avoids re-uploading large files through the Bot API HTTP limit.
-            if video_media:
+            # Preserve the original file: no bot watermark, caption or FFmpeg conversion.
+            await telegram_progress(85, force=True)
+            if video_media and (source_message.video or media_path.suffix.lower() in {".mp4", ".m4v", ".mov"}):
                 archived = await user_client.send_video(
                     archive_chat_id,
-                    str(upload_path),
+                    str(media_path),
                     caption=None,
                     duration=video_duration,
                     width=video_width,
                     height=video_height,
-                    supports_streaming=True,
+                    supports_streaming=media_path.suffix.lower() in {".mp4", ".m4v"},
                     progress=archive_progress,
                 )
             else:
+                # Keep non-streamable containers, e.g. MKV, as original files.
                 archived = await user_client.send_document(
-                    archive_chat_id,
-                    str(upload_path),
-                    caption=None,
-                    progress=archive_progress,
+                    archive_chat_id, str(media_path), caption=None, progress=archive_progress
                 )
+            if not archived or not getattr(archived, "id", None):
+                raise RuntimeError("Telegram archive upload failed.")
 
-            # Copy from Telegram's archive instead of uploading the local file again.
-            await update_progress(status, progress_label, 97, 100)
+            await telegram_progress(97, force=True)
             await bot.copy_message(
                 chat_id=message.chat.id,
                 from_chat_id=archive_chat_id,
                 message_id=archived.id,
-                # With promotion disabled, omit the caption entirely: no invisible
-                # spacer, order ID, or residual text under the media.
-                caption=user_caption if watermark_enabled else None,
             )
-
-            await update_progress(status, progress_label, 100, 100)
-
-            # The last archived video is used by the three persistent menu actions.
+            await telegram_progress(100, force=True)
             if video_media:
                 remember_last_video_request(user_id, archived.id)
 
-        await safe_delete_message(status)
+        try:
+            await safe_delete_message(status)
+        except Exception:
+            logger.debug("Telegram progress cleanup failed.", exc_info=True)
         if video_media:
             await message.answer(tr(user_id, "menu_after_video"), reply_markup=main_menu_keyboard(user_id))
 
     except asyncio.CancelledError:
-        try:
-            await status.edit_text(tr(user_id, "cancelled"), reply_markup=None)
-        except Exception:
-            logger.debug("Could not update cancelled download status.", exc_info=True)
+        if status:
+            try:
+                await status.edit_text(tr(user_id, "cancelled"), reply_markup=None)
+            except Exception:
+                logger.debug("Could not update cancelled download status.", exc_info=True)
+        raise
     except Exception:
         error = traceback.format_exc()
-        logger.error("Media júklewde qátelik:\n%s", error)
-        # Remove the progress message; send the full traceback only to the private archive.
-        try:
-            await safe_delete_message(status)
-        except Exception:
-            logger.debug("Could not remove failed Telegram progress message.", exc_info=True)
-        await report_error_to_archive("Telegram media júklew", message, error, user_id)
+        logger.error("Telegram media download failed:\n%s", error)
+        if status:
+            try:
+                await status.edit_text(tr(user_id, "no_media"), reply_markup=None)
+            except Exception:
+                logger.debug("Telegram error status update failed.", exc_info=True)
+        # Keep a traceback only in server logs, not in the user's chat.
     finally:
-        chat_action_task.cancel()
-        try:
-            await chat_action_task
-        except asyncio.CancelledError:
-            pass
+        if chat_action_task:
+            chat_action_task.cancel()
+            try:
+                await chat_action_task
+            except asyncio.CancelledError:
+                pass
         if active_downloads.get(user_id) is current_task:
             active_downloads.pop(user_id, None)
 
